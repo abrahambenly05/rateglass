@@ -1,0 +1,28 @@
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+
+app = FastAPI(
+    title="RateGlass API",
+    description="Exchange rates, crystal clear.",
+    version="0.1.0",
+)
+
+DbSession = Annotated[Session, Depends(get_db)]
+
+@app.get("/health", tags=["health"])
+def health_check():
+    return {"status": "ok"}
+
+@app.get("/health/db", tags=["health"])
+def database_health_check(db: DbSession):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Database is unreachable") from exc
+    return {"status": "ok", "database": "connected"}
