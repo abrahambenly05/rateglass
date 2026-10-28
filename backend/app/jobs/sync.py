@@ -1,0 +1,120 @@
+import argparse
+import logging
+from collections.abc import Sequence
+from datetime import date, datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.db.session import SessionLocal
+from app.models import Currency, ExchangeRate, Provider, SyncLog
+from app.services.frankfurter import FrankfurterClient, FrankfurterError, RateRecord
+
+logger = logging.getLogger(__name__)
+
+QUOTE_CURRENCY = "IDR"
+CHUNK_SIZE = 1000
+
+def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]) -> int:
+    """Insert rates, or update the rate if the same provider, pair and date already exist."""
+    saved = 0
+    for i in range(0, len(records), CHUNK_SIZE):
+        chunk = records[i : i + CHUNK_SIZE]
+        values = [
+            {
+                "provider_code": provider_code,
+                "base": record.base,
+                "quote": record.quote,
+                "rate": record.rate,
+                "rate_date": record.rate_date,
+            }
+            for record in chunk
+        ]
+        stmt = insert(ExchangeRate).values(values)
+        stmt = stmt.on_conflict_do_update(
+            constraint="uq_exchange_rates_provider_pair_date",
+            set_={"rate": stmt.excluded.rate},
+        )
+        db.execute(stmt)
+        saved += len(values)
+    return saved
+
+def sync_provider(
+    db: Session,
+    client: FrankfurterClient,
+    provider_code: str,
+    start: date | None = None,
+    end: date | None = None,
+) -> SyncLog:
+    log = SyncLog(provider_code=provider_code, status="running")
+    db.add(log)
+    db.commit()
+    
+    bases = db.scalars(
+        select(Currency.code)
+        .where(Currency.is_active, Currency.code != QUOTE_CURRENCY)
+        .order_by(Currency.code)
+    ).all()
+    
+    rows_saved = 0
+    skipped: list[str] = []
+    
+    try:
+        for base in bases:
+            try:
+                records = client.fetch_rates(provider_code, base, [QUOTE_CURRENCY], start, end)
+            except FrankfurterError as exc:
+                logger.warning("%s %s %s skipped: %s", provider_code, base, QUOTE_CURRENCY, exc)
+                skipped.append(base)
+                continue
+            if not records:
+                logger.warning("%s %s %s skipped: no data returned", provider_code, base, QUOTE_CURRENCY)
+                skipped.append(base)
+                continue
+            rows_saved += _upsert_rates(db, provider_code, records)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("%s sync failed while saving rates", provider_code)
+        log.status = "failed"
+        log.message = f"Database error: {exc.__class__.__name__}"
+        rows_saved = 0
+    else:
+        if skipped and len(skipped) == len(bases):
+            log.status = "failed"
+        elif skipped:
+            log.status = "partial"
+        else:
+            log.status = "success"
+        log.message = f"Skipped: {', '.join(skipped)}" if skipped else None
+                
+    log.rows_saved = rows_saved
+    log.finished_at = datetime.now(timezone.utc)
+    db.commit()
+    return log
+
+def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog]:
+    logs: list[SyncLog] = []
+    with SessionLocal() as db, FrankfurterClient() as client:
+        provider_codes = db.scalars(select(Provider.code).order_by(Provider.code)).all()
+        for provider_code in provider_codes:
+            log = sync_provider(db, client, provider_code, start, end)
+            logs.append(log)
+    return logs
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Sync exchange rates from Frankfurter API.")
+    parser.add_argument("--from", dest="start", type=date.fromisoformat, help="Start date (YYYY-MM-DD)")
+    parser.add_argument("--to", dest="end", type=date.fromisoformat, help="End date (YYYY-MM-DD)")
+    args = parser.parse_args()
+    
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    
+    for log in run_sync(args.start, args.end):
+        print(f"{log.provider_code}: {log.status}, {log.rows_saved} rows saved. {log.message or ''}")
+    
+if __name__ == "__main__":
+    main()
