@@ -1,11 +1,9 @@
-from typing import Annotated
-
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
-from app.db.session import get_db
+from app.api.deps import DbSession
+from app.api.routes import rates
 
 app = FastAPI(
     title="RateGlass API",
@@ -13,7 +11,7 @@ app = FastAPI(
     version="0.1.0",
 )
 
-DbSession = Annotated[Session, Depends(get_db)]
+app.include_router(rates.router)
 
 @app.get("/health", tags=["health"])
 def health_check():
