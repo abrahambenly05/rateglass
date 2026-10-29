@@ -2,6 +2,9 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
 from app.api.deps import DbSession
 from app.api.routes import rates
 
@@ -9,6 +12,13 @@ app = FastAPI(
     title="RateGlass API",
     description="Exchange rates, crystal clear.",
     version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(rates.router)

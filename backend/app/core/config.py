@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_url: str
     secret_key: str
     frankfurter_base_url: str = "https://api.frankfurter.dev"
+    frontend_origin: str = "http://localhost:5173"
     
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
