@@ -4,7 +4,7 @@
 
 RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily reference rates from the European Central Bank (ECB) and Bank Indonesia (BI), stores their history, and presents them through a clean web dashboard with a converter, historical charts, and rate alerts.
 
-> **Status:** 🚧 In development (Phase 1: Foundation & Data Pipeline)
+> **Status:** 🚧 In development (Phase 2: Public Dashboard)
 
 > **Note:** RateGlass shows **reference rates** for information only. They are not the rates offered by banks or money changers, and the app never handles payments or transactions.
 
@@ -122,7 +122,7 @@ The API docs are available at `http://localhost:8000/docs`.
 ## Roadmap
 
 - [x] **Setup**: repository, folder structure, environment config, PostgreSQL via Docker
-- [ ] **Phase 1: Foundation & Data Pipeline**: database models, Frankfurter client, daily sync job, historical backfill, rates endpoints
+- [x] **Phase 1: Foundation & Data Pipeline**: database models, Frankfurter client, daily sync job, historical backfill, rates endpoints
 - [ ] **Phase 2: Public Dashboard**: Home, Converter, Rate Detail, Currencies, 404
 - [ ] **Phase 3: User Features**: authentication, favorites, rate alerts, notifications, profile and settings
 - [ ] **Phase 4: Polish, Testing & Deployment**: provider comparison, admin panel, about and FAQ, tests, CI, deployment
