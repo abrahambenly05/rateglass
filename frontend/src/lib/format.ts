@@ -1,0 +1,37 @@
+const standard = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+const precise = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 4 });
+
+/** Small values (below 10) get more decimals, e.g. 0,0055 or 13,59. */
+export function formatNumber(value: number): string {
+  return Math.abs(value) < 10 ? precise.format(value) : standard.format(value);
+}
+
+export function formatPercent(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  const formatted = value.toLocaleString("id-ID", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${sign}${formatted}%`;
+}
+
+export function formatDate(
+  isoDate: string,
+  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric"},
+): string {
+    return new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", options);
+}
+
+/** Local date as YYYY-MM-DD, so the date doesn't shift because of UTC. */
+export function toIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return toIsoDate(date);
+}
