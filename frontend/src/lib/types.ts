@@ -37,3 +37,9 @@ export type RateHistoryResponse = {
   points: HistoryPoint[];
   stats: HistoryStats;
 };
+
+export type Currency = {
+  code: string;
+  name: string;
+  symbol: string | null;
+};
