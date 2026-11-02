@@ -27,8 +27,8 @@ export function RangeCards({ base, provider }: RangeCardsProps) {
     return null;
   }
 
-  const highest = data.points.reduce((best, point) => (point.rate > best.rate ? point: best));
-  const lowest = data.points.reduce((best, point) => (point.rate < best.rate ? point: best));
+  const highest = data.points.reduce((best, point) => (point.rate > best.rate ? point : best));
+  const lowest = data.points.reduce((best, point) => (point.rate < best.rate ? point : best));
 
   const cards = [
     {
@@ -39,7 +39,7 @@ export function RangeCards({ base, provider }: RangeCardsProps) {
       icon: "M12 19V5M5 12l7-7 7 7",
     },
     {
-      label: `lowest ${data.base}/IDR in 12 months`,
+      label: `Lowest ${data.base}/IDR in 12 months`,
       point: lowest,
       tone: "text-down",
       badge: "bg-red-100 text-red-700",
@@ -52,7 +52,7 @@ export function RangeCards({ base, provider }: RangeCardsProps) {
       {cards.map((card) => (
         <div
           key={card.label}
-          className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5" 
+          className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5"
         >
           <div className="flex flex-col gap-1">
             <span className="text-sm text-muted">{card.label}</span>
@@ -72,7 +72,7 @@ export function RangeCards({ base, provider }: RangeCardsProps) {
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              aria-hidden="true" 
+              aria-hidden="true"
             >
               <path d={card.icon} />
             </svg>
