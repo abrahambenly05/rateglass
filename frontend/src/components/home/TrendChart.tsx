@@ -1,16 +1,8 @@
 import { useState } from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from "recharts";
 
 import { useRateHistory } from "../../hooks/useRates";
-import { daysAgo, formatDate, formatNumber } from "../../lib/format";
+import { daysAgo, formatNumber } from "../../lib/format";
+import { RateAreaChart } from "../charts/RateAreaChart";
 import { ChangeBadge } from "../ui/ChangeBadge";
 import { ErrorState } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
@@ -77,49 +69,7 @@ export function TrendChart({ base = "USD" }: TrendChartProps) {
 
       {data && (
         <>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.points} margin={{ top: 8, right: 8, bottom: 0, left: 8}}>
-                <defs>
-                  <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#eeeaf9" vertical={false} />
-                <XAxis
-                  dataKey="rate_date"
-                  tickFormatter={(value: string) => 
-                    formatDate(value, { day: "numeric", month: "short" })
-                  }
-                  tick={{ fill: "#5b5785", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={24}
-                />
-                <YAxis
-                  domain={["auto", "auto"]}
-                  tickFormatter={(value: number) => formatNumber(value)}
-                  tick={{ fill: "#5b5785", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={72}
-                />
-                <Tooltip
-                  formatter={(value) => [formatNumber(Number(value)), `${base}/IDR`]}
-                  labelFormatter={(label) => formatDate(String(label))}
-                  contentStyle={{ borderRadius: 12, borderColor: "#e7e2f7" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="rate"
-                  stroke="#7c3aed"
-                  strokeWidth={2.5}
-                  fill="url(#trendFill)" 
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <RateAreaChart points={data.points} label={`${base}/IDR`} />
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
