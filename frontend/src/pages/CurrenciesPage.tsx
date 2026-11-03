@@ -25,7 +25,7 @@ type SortState = {
 
 type Row = Currency & {
   latest: LatestRate | null;
-}
+};
 
 function sortValue(row: Row, key: SortKey): number | null {
   if (!row.latest) return null;
@@ -40,7 +40,7 @@ type SortHeaderProps = {
   align?: "left" | "right";
 };
 
-function sortHeader({ label, sortKey, sort, onSort, align = "left" }: SortHeaderProps) {
+function SortHeader({ label, sortKey, sort, onSort, align = "left" }: SortHeaderProps) {
   const isActive = sort.key === sortKey;
   const ariaSort = isActive ? (sort.direction === "asc" ? "ascending" : "descending") : "none";
   const arrow = isActive ? (sort.direction === "asc" ? "↑" : "↓") : "↕";
@@ -49,7 +49,7 @@ function sortHeader({ label, sortKey, sort, onSort, align = "left" }: SortHeader
     <th
       scope="col"
       aria-sort={ariaSort}
-      className={`py-3 font-semibold ${align === "right" ? "text-right" : "text-left"}`} 
+      className={`py-3 font-semibold ${align === "right" ? "text-right" : "text-left"}`}
     >
       <button
         type="button"
@@ -66,12 +66,12 @@ function sortHeader({ label, sortKey, sort, onSort, align = "left" }: SortHeader
 export function CurrenciesPage() {
   const [params, setParams] = useSearchParams();
   const provider = params.get("provider") === "ECB" ? "ECB" : "BI";
-  const providerName = PROVIDERS.find((item) => item.code === provider)
+  const providerName = PROVIDERS.find((item) => item.code === provider)?.name;
 
   const [search, setSearch] = useState("");
   const [region, setRegion] = useState<Region | "All">("All");
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
-  
+
   const currenciesQuery = useCurrencies();
   const ratesQuery = useLatestRates(provider);
 
@@ -81,15 +81,15 @@ export function CurrenciesPage() {
       .filter((currency) => currency.code !== HOME_CURRENCY)
       .map((currency) => ({ ...currency, latest: rateByCode.get(currency.code) ?? null }));
   }, [currenciesQuery.data, ratesQuery.data]);
-  
-  const rown = useMemo(() => {
+
+  const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     const factor = sort.direction === "asc" ? 1 : -1;
 
     return allRows
       .filter((row) => region === "All" || CURRENCY_REGIONS[row.code] === region)
       .filter(
-        (row) => 
+        (row) =>
           term === "" ||
           row.code.toLowerCase().includes(term) ||
           row.name.toLowerCase().includes(term),
@@ -114,12 +114,12 @@ export function CurrenciesPage() {
     null,
   );
 
-  function handleSort(key: sortKey) {
+  function handleSort(key: SortKey) {
     setSort((previous) =>
       previous.key === key
         ? { key, direction: previous.direction === "asc" ? "desc" : "asc" }
-        : { key, direction: key === code ? "asc" : "desc" },
-      );
+        : { key, direction: key === "code" ? "asc" : "desc" },
+    );
   }
 
   const isLoading = currenciesQuery.isPending || ratesQuery.isPending;
@@ -133,9 +133,9 @@ export function CurrenciesPage() {
           <p className="text-muted">
             {isLoading
               ? "Loading reference rates..."
-              : `${publishedCount} currencies against the Indonesian Rupiah · ${providerName} references${
-                latestDate ? `, ${formatDate(latestDate)}` : ""
-              }`}
+              : `${publishedCount} currencies against the Indonesian Rupiah · ${providerName} reference${
+                  latestDate ? `, ${formatDate(latestDate)}` : ""
+                }`}
           </p>
         </div>
 
@@ -181,7 +181,7 @@ export function CurrenciesPage() {
             placeholder="Search by name or code"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="h-12 w-full rounded-xl border border-line bg-surface pr-4 pl-11 outline-none focus:border-primary" 
+            className="h-12 w-full rounded-xl border border-line bg-surface pr-4 pl-11 outline-none focus:border-primary"
           />
         </div>
 
@@ -196,25 +196,116 @@ export function CurrenciesPage() {
                 option === region
                   ? "bg-primary text-white"
                   : "border border-line bg-surface text-muted hover:text-ink"
-              }`} 
+              }`}
             >
               {option}
             </button>
           ))}
         </div>
+      </div>
+
+      {isLoading && <Skeleton className="h-96 w-full rounded-2xl" />}
+
+      {!isLoading && isError && (
+        <ErrorState
+          onRetry={() => {
+            void currenciesQuery.refetch();
+            void ratesQuery.refetch();
+          }}
+        />
+      )}
+
+      {!isLoading && !isError && (
+        <section
+          aria-label="Currency list"
+          className="overflow-x-auto rounded-2xl border border-line bg-surface px-6 py-2"
+        >
+          {rows.length === 0 ? (
+            <p className="py-10 text-center text-muted">
+              No currencies match "{search.trim()}". Try another name or code.
+            </p>
+          ) : (
+            <table className="w-full min-w-160 border-collapse text-sm">
+              <thead>
+                <tr className="text-xs text-muted">
+                  <SortHeader label="Currency" sortKey="code" sort={sort} onSort={handleSort} />
+                  <SortHeader
+                    label="1 unit in IDR"
+                    sortKey="rate"
+                    sort={sort}
+                    onSort={handleSort}
+                    align="right"
+                  />
+                  <SortHeader
+                    label="Daily change"
+                    sortKey="change"
+                    sort={sort}
+                    onSort={handleSort}
+                    align="right"
+                  />
+                  <th scope="col" className="py-3 text-right font-semibold">
+                    Previous
+                  </th>
+                  <th scope="col" className="py-3 text-right font-semibold">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.code} className="border-t border-line">
+                    <td className="py-3.5">
+                      <span className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-bold text-primary-dark">
+                          {row.code.slice(0, 2)}
+                        </span>
+                        <span className="flex flex-col">
+                          <strong className="text-base">{row.code}</strong>
+                          <span className="text-xs text-muted">{row.name}</span>
+                        </span>
+                      </span>
+                    </td>
+                    <td className="py-3.5 text-right text-base font-bold">
+                      {row.latest ? (
+                        formatNumber(row.latest.rate)
+                      ) : (
+                        <span className="text-sm font-normal text-muted">Not published</span>
+                      )}
+                    </td>
+                    <td className="py-3.5 text-right">
+                      {row.latest && <ChangeBadge value={row.latest.change_percent} />}
+                    </td>
+                    <td className="py-3.5 text-right text-muted">
+                      {row.latest && row.latest.previous_rate !== null
+                        ? formatNumber(row.latest.previous_rate)
+                        : "–"}
+                    </td>
+                    <td className="py-3.5 text-right">
+                      {row.latest && (
+                        <Link
+                          to={`/rates/${row.code.toLowerCase()}${
+                            provider === "ECB" ? "?provider=ECB" : ""
+                          }`}
+                          className="inline-block rounded-lg border border-line px-3 py-2 text-sm font-semibold text-primary-dark hover:bg-soft"
+                        >
+                          View chart
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      {!isLoading && !isError && (
+        <p className="text-sm text-muted">
+          Showing {rows.length} of {allRows.length} currencies. Reference rates are for information
+          only.
+        </p>
+      )}
     </div>
-
-    {isLoading && <Skeleton className="h-96 w-full rounded-2xl" />}
-
-    {!isLoading && isError && (
-      <ErrorState
-        onRetry={() => {
-          void currenciesQuery.refetch();
-          void ratesQuery.refetch();
-        }} 
-      /> 
-    )}
-
-    
   );
 }
