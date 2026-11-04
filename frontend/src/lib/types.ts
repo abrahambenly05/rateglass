@@ -43,3 +43,26 @@ export type Currency = {
   name: string;
   symbol: string | null;
 };
+
+export type User = {
+  id: number;
+  email: string;
+  full_name: string;
+  is_admin: boolean;
+  created_at: string;
+};
+
+export type TokenResponse = {
+  access_token: string;
+  token_type: string;
+  user: User;
+};
+
+export type LoginInput = {
+  email: string;
+  password: string;
+};
+
+export type RegisterInput = LoginInput & {
+  full_name: string;
+};
