@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router-dom";
 
 import { LogoMark } from "../Logo";
+import { AccountMenu } from "./AccountMenu";
 
 const NAV_LINKS = [
   { to: "/", label: "Home", end: true },
@@ -35,6 +36,8 @@ export function Navbar() {
             </NavLink>
           ))}
         </nav>
+
+        <AccountMenu />
       </div>
     </header>
   );

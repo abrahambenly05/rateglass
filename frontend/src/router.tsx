@@ -6,6 +6,7 @@ import { CurrenciesPage } from "./pages/CurrenciesPage";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RateDetailPage } from "./pages/RateDetailPage";
+import { LoginPage } from "./pages/LoginPage";
 
 export const router = createBrowserRouter([
   {
@@ -19,4 +20,5 @@ export const router = createBrowserRouter([
       { path: "*", element: <NotFoundPage /> },
     ],
   },
+  { path: "/login", element: <LoginPage /> },
 ]);
