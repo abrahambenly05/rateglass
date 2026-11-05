@@ -66,3 +66,15 @@ export type LoginInput = {
 export type RegisterInput = LoginInput & {
   full_name: string;
 };
+
+export type Favorite = {
+  id: number;
+  base: string;
+  quote: string;
+  created_at: string;
+};
+
+export type FavoriteInput = {
+  base: string;
+  quote?: string;
+};

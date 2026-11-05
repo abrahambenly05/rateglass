@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { RateAreaChart } from "../components/charts/RateAreaChart";
+import { FavoriteButton } from "../components/favorites/FavoriteButton";
 import { RecentRatesTable } from "../components/rates/RecentRatesTable";
 import { ChangeBadge } from "../components/ui/ChangeBadge";
 import { ErrorState } from "../components/ui/ErrorState";
@@ -131,6 +132,7 @@ export function RateDetailPage() {
               </button>
             ))}
           </div>
+          <FavoriteButton base={code} />
           <Link
             to={`/converter?from=${code}&to=${HOME_CURRENCY}&provider=${provider}`}
             className="rounded-xl bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-dark"
