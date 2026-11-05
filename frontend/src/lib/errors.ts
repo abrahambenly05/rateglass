@@ -13,7 +13,7 @@ export function getErrorMessage(
       return detail;
     }
     if (Array.isArray(detail) && typeof detail[0]?.msg === "string") {
-      return detail[0].msg;
+      return detail[0].msg.replace(/^Value error, /, "");
     }
   }
   return fallback;
