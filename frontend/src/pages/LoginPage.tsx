@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
 import { getErrorMessage } from "../lib/errors";
@@ -36,6 +36,9 @@ export function LoginPage() {
   const { user, isLoading, login, register } = useAuth();
   const [params, setParams] = useSearchParams();
   const mode: Mode = params.get("mode") === "register" ? "register" : "signin";
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
+  const redirectTo = from?.startsWith("/") ? from : "/dashboard";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -43,13 +46,16 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Signed-in users (including right after a successful submit) go back to the home page.
+  // Signed-in users go back to the page they came from, or to My Dashboard.
   if (!isLoading && user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={redirectTo} replace />;
   }
 
   function switchMode(next: Mode) {
-    setParams(next === "register" ? { mode: "register" } : {}, { replace: true });
+    setParams(next === "register" ? { mode: "register" } : {}, {
+      replace: true,
+      state: location.state,
+    });
     setError(null);
   }
 

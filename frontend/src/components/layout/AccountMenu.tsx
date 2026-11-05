@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 import { useAuth } from "../../hooks/useAuth";
 
@@ -39,12 +39,28 @@ export function AccountMenu() {
 
   return (
     <div className="flex items-center gap-3">
-      <span className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-soft text-xs font-bold text-primary-dark">
-          {getInitials(user.full_name)}
-        </span>
-        <span className="hidden text-sm font-semibold sm:inline">{user.full_name}</span>
-      </span>
+      <NavLink
+        to="/dashboard"
+        aria-label="My dashboard"
+        className={({ isActive }) =>
+          `flex items-center gap-2.5 rounded-lg py-1 pr-3 pl-1 transition-colors ${
+            isActive ? "bg-soft" : "hover:bg-soft"
+          }`
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <span
+              className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-primary-dark ${
+                isActive ? "bg-surface" : "bg-soft"
+              }`}
+            >
+              {getInitials(user.full_name)}
+            </span>
+            <span className="hidden text-sm font-semibold sm:inline">{user.full_name}</span>
+          </>
+        )}
+      </NavLink>
       <button
         type="button"
         onClick={logout}

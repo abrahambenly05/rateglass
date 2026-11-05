@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useAddFavorite, useFavorites, useRemoveFavorite } from "../../hooks/useFavorites";
@@ -29,6 +29,7 @@ function StarIcon({ filled }: { filled: boolean }) {
 }
 
 export function FavoriteButton({ base, quote = HOME_CURRENCY }: FavoriteButtonProps) {
+  const location = useLocation();
   const { user } = useAuth();
   const favoritesQuery = useFavorites();
   const addFavorite = useAddFavorite();
@@ -38,6 +39,7 @@ export function FavoriteButton({ base, quote = HOME_CURRENCY }: FavoriteButtonPr
     return (
       <Link
         to="/login"
+        state={{ from: `${location.pathname}${location.search}` }}
         className={`${buttonClass} border-line bg-surface text-primary-dark hover:bg-soft`}
       >
         <StarIcon filled={false} />
