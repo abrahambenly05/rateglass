@@ -7,6 +7,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.models import User
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.user import UserOut
+from app.services.notifications import add_notification
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -25,13 +26,22 @@ def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
     )
     db.add(user)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered.",
         ) from None
+        
+    add_notification(
+        db,
+        user.id,
+        title="Welcome to RateGlass",
+        body="Add a favorite pair to start tracking it on your dashboard.",
+        link="/currencies",
+    )
+    db.commit()
     db.refresh(user)
     return _token_response(user)
 
