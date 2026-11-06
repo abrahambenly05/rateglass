@@ -6,6 +6,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.api.validation import ensure_active_currencies
 from app.models import Alert
 from app.schemas.alert import AlertCreate, AlertOut, AlertUpdate
+from app.services.notifications import add_notification, format_rate
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -44,6 +45,16 @@ def create_alert(payload: AlertCreate, current_user: CurrentUser, db: DbSession)
     
     alert = Alert(user_id=current_user.id, **payload.model_dump())
     db.add(alert)
+    add_notification(
+        db,
+        current_user.id,
+        title=(
+            f"Alert created: {alert.base} / {alert.quote} "
+            f"{alert.direction} {format_rate(alert.target_rate)}"
+        ),
+        body="We'll check it each day after new reference rates are published.",
+        link="/alerts",
+    )
     db.commit()
     db.refresh(alert)
     return alert
