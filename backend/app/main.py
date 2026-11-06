@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.api.deps import DbSession
-from app.api.routes import auth, currencies, favorites, rates
+from app.api.routes import alerts, auth, currencies, favorites, rates
 
 app = FastAPI(
     title="RateGlass API",
@@ -25,6 +25,7 @@ app.include_router(rates.router)
 app.include_router(currencies.router)
 app.include_router(auth.router)
 app.include_router(favorites.router)
+app.include_router(alerts.router)
 
 @app.get("/health", tags=["health"])
 def health_check():
