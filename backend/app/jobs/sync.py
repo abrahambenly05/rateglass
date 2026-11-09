@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
+from app.jobs.alerts import check_alerts
 from app.models import Currency, ExchangeRate, Provider, SyncLog
 from app.services.frankfurter import FrankfurterClient, FrankfurterError, RateRecord
 
@@ -102,6 +103,14 @@ def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog
         for provider_code in provider_codes:
             log = sync_provider(db, client, provider_code, start, end)
             logs.append(log)
+        
+        # Check alerts against the newly saved rates. A failure here must not undo the sync.
+        try:
+            checked, triggered = check_alerts(db)
+            logger.info("Alerts checked: %d, triggered: %d", checked, triggered)
+        except SQLAlchemyError:
+            db.rollback()
+            logger.exception("Alert check failed")
     return logs
 
 def main() -> None:
