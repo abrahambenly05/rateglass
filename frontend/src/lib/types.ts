@@ -78,3 +78,30 @@ export type FavoriteInput = {
   base: string;
   quote?: string;
 };
+
+export type AlertDirection = "above" | "below";
+
+export type RateAlert = {
+  id: number;
+  base: string;
+  quote: string;
+  provider: string;
+  direction: AlertDirection;
+  target_rate: number;
+  triggered_at: string | null;
+  triggered_rate: number | null;
+  created_at: string;
+};
+
+export type AlertInput = {
+  base: string;
+  quote?: string;
+  provider?: string;
+  direction: AlertDirection;
+  target_rate: number;
+};
+
+export type AlertChanges = {
+  direction?: AlertDirection;
+  target_rate?: number;
+};
