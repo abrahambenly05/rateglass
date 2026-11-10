@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router-dom";
 
 import { useAuth } from "../../hooks/useAuth";
+import { NotificationBell } from "./NotificationBell";
 
 function getInitials(name: string): string {
   return name
@@ -49,6 +50,7 @@ export function AccountMenu() {
       >
         Alerts
       </NavLink>
+      <NotificationBell />
       <NavLink
         to="/dashboard"
         aria-label="My dashboard"
