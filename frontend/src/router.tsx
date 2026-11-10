@@ -9,6 +9,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { RateDetailPage } from "./pages/RateDetailPage";
 
 export const router = createBrowserRouter([
@@ -33,6 +34,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <AlertsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "notifications",
+        element: (
+          <RequireAuth>
+            <NotificationsPage />
           </RequireAuth>
         ),
       },

@@ -105,3 +105,20 @@ export type AlertChanges = {
   direction?: AlertDirection;
   target_rate?: number;
 };
+
+export type AppNotification = {
+  id: number;
+  title: string;
+  body: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+};
+
+export type UnreadCount = {
+  unread: number;
+};
+
+export type ReadAllResult = {
+  updated: number;
+};
