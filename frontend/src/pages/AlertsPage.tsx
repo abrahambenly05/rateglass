@@ -17,7 +17,7 @@ type Filter = "all" | "watching" | "triggered";
 const DIRECTIONS: AlertDirection[] = ["above", "below"];
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "ALL" },
+  { value: "all", label: "All" },
   { value: "watching", label: "Watching" },
   { value: "triggered", label: "Triggered" },
 ];
@@ -29,8 +29,8 @@ function isTargetReached(alert: RateAlert, rate: number): boolean {
 function describeAlert(alert: RateAlert, rates: LatestRate[]): string {
   const source = alert.provider === "ECB" ? " · ECB" : "";
 
-  if (alert.triggered_at !== null && alert.triggered_at !== null) {
-    return `Triggered ${formatDate(alert.triggered_at.slice(0, 10))} at ${formatNumber} (
+  if (alert.triggered_at !== null && alert.triggered_rate !== null) {
+    return `Triggered ${formatDate(alert.triggered_at.slice(0, 10))} at ${formatNumber(
       alert.triggered_rate,
     )}${source}`;
   }
@@ -62,7 +62,7 @@ function AlertRow({ alert, rates, busy, onEdit, onRearm, onDelete }: AlertRowPro
     <li className="flex flex-wrap items-center gap-3 border-t border-line py-4 first:border-t-0">
       <span
         aria-hidden="true"
-        className={`h-2.5 w-2.5 shrink-0 rounded-full ${isTriggered ? "bg-up" : "bg-primary"}`} 
+        className={`h-2.5 w-2.5 shrink-0 rounded-full ${isTriggered ? "bg-up" : "bg-primary"}`}
       />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <strong>
@@ -81,7 +81,7 @@ function AlertRow({ alert, rates, busy, onEdit, onRearm, onDelete }: AlertRowPro
         type="button"
         disabled={busy}
         onClick={() => (isTriggered ? onRearm(alert) : onEdit(alert))}
-        className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-primary-dark hover:bg-soft disabled:opacity-50" 
+        className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-primary-dark hover:bg-soft disabled:opacity-50"
       >
         {isTriggered ? "Re-arm" : "Edit"}
       </button>
@@ -90,7 +90,7 @@ function AlertRow({ alert, rates, busy, onEdit, onRearm, onDelete }: AlertRowPro
         disabled={busy}
         onClick={() => onDelete(alert)}
         aria-label={`Delete ${alert.base}/${alert.quote} alert`}
-        className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-down/10 hover:text-down disabled:opacity-50" 
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-down/10 hover:text-down disabled:opacity-50"
       >
         <svg
           viewBox="0 0 24 24"
@@ -100,7 +100,7 @@ function AlertRow({ alert, rates, busy, onEdit, onRearm, onDelete }: AlertRowPro
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          aria-hidden="true" 
+          aria-hidden="true"
         >
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
         </svg>
@@ -130,7 +130,7 @@ export function AlertsPage() {
   const biRates = biRatesQuery.data?.rates ?? [];
   const ecbRates = ecbRatesQuery.data?.rates ?? [];
   const ratesFor = (provider: string) => (provider === "ECB" ? ecbRates : biRates);
-  
+
   const editingAlert = alerts.find((alert) => alert.id === editingId) ?? null;
   const formQuote = editingAlert?.quote ?? HOME_CURRENCY;
   const formRates = ratesFor(editingAlert?.provider ?? "BI");
@@ -138,14 +138,14 @@ export function AlertsPage() {
   const baseCurrencies = (currenciesQuery.data ?? []).filter(
     (currency) => currency.code !== HOME_CURRENCY,
   );
-  
+
   const counts: Record<Filter, number> = {
     all: alerts.length,
     watching: alerts.filter((alert) => alert.triggered_at === null).length,
     triggered: alerts.filter((alert) => alert.triggered_at !== null).length,
   };
   const visibleAlerts = alerts.filter(
-    (alert) => filter === "all" || (filter === "watching") === (alert.triggered_at === null), 
+    (alert) => filter === "all" || (filter === "watching") === (alert.triggered_at === null),
   );
 
   const isSaving = createAlert.isPending || updateAlert.isPending;
@@ -158,7 +158,7 @@ export function AlertsPage() {
     setFormError(null);
   }
 
-  function StartEdit(alert: RateAlert) {
+  function startEdit(alert: RateAlert) {
     setEditingId(alert.id);
     setBase(alert.base);
     setDirection(alert.direction);
@@ -210,14 +210,14 @@ export function AlertsPage() {
   }
 
   const isLoading = alertsQuery.isPending || currenciesQuery.isPending || biRatesQuery.isPending;
-  const isError = alertsQuery.isError || currenciesQuery.isError|| biRatesQuery.isError;
+  const isError = alertsQuery.isError || currenciesQuery.isError || biRatesQuery.isError;
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-bold tracking-tight">Rate alerts</h1>
         <p className="text-muted">
-          Alerts are checked once a day, right after new reference rates are published. 
+          Alerts are checked once a day, right after new reference rates are published.
         </p>
       </div>
 
@@ -229,15 +229,15 @@ export function AlertsPage() {
             void alertsQuery.refetch();
             void currenciesQuery.refetch();
             void biRatesQuery.refetch();
-          }} 
+          }}
         />
       )}
 
       {!isLoading && !isError && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           <section
             aria-labelledby="alert-form-heading"
-            className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-6" 
+            className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-6"
           >
             <h2 id="alert-form-heading" className="text-xl font-bold">
               {editingAlert
@@ -266,7 +266,7 @@ export function AlertsPage() {
                     label="Currency"
                     value={base}
                     currencies={baseCurrencies}
-                    onChange={setBase} 
+                    onChange={setBase}
                   />
                 )}
                 <span className="text-sm text-muted">
@@ -283,10 +283,10 @@ export function AlertsPage() {
                 <div
                   role="group"
                   aria-labelledby="alert-direction-label"
-                  className="flex gap-1 rounded-xl bg-soft p-1" 
+                  className="flex gap-1 rounded-xl bg-soft p-1"
                 >
                   {DIRECTIONS.map((option) => (
-                    <button 
+                    <button
                       key={option}
                       type="button"
                       aria-pressed={direction === option}
@@ -317,7 +317,7 @@ export function AlertsPage() {
                   placeholder={currentRate !== undefined ? String(Math.round(currentRate)) : "0"}
                   value={target}
                   onChange={(event) => setTarget(event.target.value)}
-                  className="h-12 rounded-xl border border-line bg-background px-4 text-lg font-semibold outline-none focus:border-primary" 
+                  className="h-12 rounded-xl border border-line bg-background px-4 text-lg font-semibold outline-none focus:border-primary"
                 />
               </div>
 
@@ -339,15 +339,77 @@ export function AlertsPage() {
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="h-12 rounded-xl border border-line px-4 font-semibold text-muted hover:bg-soft hover:text-ink" 
+                    className="h-12 rounded-xl border border-line px-4 font-semibold text-muted hover:bg-soft hover:text-ink"
                   >
                     Cancel
                   </button>
                 )}
               </div>
+
+              <p className="text-xs text-muted">
+                New alerts use Bank Indonesia reference rates. You'll get a notification when one
+                is triggered.
+              </p>
             </form>
           </section>
+
+          <section
+            aria-labelledby="alert-list-heading"
+            className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="alert-list-heading" className="text-xl font-bold">
+                Your alerts
+              </h2>
+              <div role="group" aria-label="Filter alerts" className="flex gap-1 rounded-xl bg-soft p-1">
+                {FILTERS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={filter === option.value}
+                    onClick={() => setFilter(option.value)}
+                    className={`h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
+                      filter === option.value
+                        ? "bg-surface text-primary-dark"
+                        : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {option.label} {counts[option.value]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {actionError && (
+              <p role="alert" className="rounded-xl bg-down/10 px-4 py-3 text-sm text-down">
+                {actionError}
+              </p>
+            )}
+
+            {visibleAlerts.length === 0 ? (
+              <p className="py-10 text-center text-muted">
+                {alerts.length === 0
+                  ? "No alerts yet. Create one to get notified when a rate reaches your target."
+                  : "No alerts in this view."}
+              </p>
+            ) : (
+              <ul className="flex flex-col">
+                {visibleAlerts.map((alert) => (
+                  <AlertRow
+                    key={alert.id}
+                    alert={alert}
+                    rates={ratesFor(alert.provider)}
+                    busy={isBusy}
+                    onEdit={startEdit}
+                    onRearm={handleRearm}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
     </div>
-  )
+  );
 }
