@@ -5,7 +5,14 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import CurrentUser, DbSession
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import (
+    AccountDelete,
+    LoginRequest,  
+    PasswordChange,
+    ProfileUpdate,
+    RegisterRequest,
+    TokenResponse,
+)
 from app.schemas.user import UserOut
 from app.services.notifications import add_notification
 
@@ -63,3 +70,43 @@ def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
 @router.get("/me", response_model=UserOut)
 def read_me(current_user: CurrentUser) -> User:
     return current_user
+
+@router.patch("/me", response_model=UserOut)
+def update_me(payload: ProfileUpdate, current_user: CurrentUser, db: DbSession) -> User:
+    changes = payload.model_dump(exclude_none=True)
+    if "email" in changes:
+        changes["email"] = changes["email"].lower()
+        
+    for field, value in changes.items():
+        setattr(current_user, field, value)
+        
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email is already registered.",
+        ) from None
+    db.refresh(current_user)
+    return current_user
+
+@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(payload: PasswordChange, current_user: CurrentUser, db: DbSession) -> None:
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    current_user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(payload: AccountDelete, current_user: CurrentUser, db: DbSession) -> None:
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is incorrect.",
+        )
+    db.delete(current_user)
+    db.commit()

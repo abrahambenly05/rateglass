@@ -9,4 +9,5 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     is_admin: bool
+    default_provider: str
     created_at: datetime
