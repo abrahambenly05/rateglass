@@ -40,6 +40,16 @@ export function AccountMenu() {
   return (
     <div className="flex items-center gap-3">
       <NavLink
+        to="/alerts"
+        className={({ isActive }) => 
+          `rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+            isActive ? "bg-soft text-primary-dark" : "text-muted hover:bg-soft hover:text-ink"
+          }`
+        } 
+      >
+        Alerts
+      </NavLink>
+      <NavLink
         to="/dashboard"
         aria-label="My dashboard"
         className={({ isActive }) =>

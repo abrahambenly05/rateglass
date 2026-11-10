@@ -2,6 +2,7 @@ import { createBrowserRouter } from "react-router-dom";
 
 import { RequireAuth } from "./components/auth/RequireAuth";
 import { RootLayout } from "./components/layout/RootLayout";
+import { AlertsPage } from "./pages/AlertsPage";
 import { ConverterPage } from "./pages/ConverterPage";
 import { CurrenciesPage } from "./pages/CurrenciesPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -24,6 +25,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <DashboardPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "alerts",
+        element: (
+          <RequireAuth>
+            <AlertsPage />
           </RequireAuth>
         ),
       },
