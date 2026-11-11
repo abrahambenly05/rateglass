@@ -44,11 +44,14 @@ export type Currency = {
   symbol: string | null;
 };
 
+export type RateProvider = "BI" | "ECB";
+
 export type User = {
   id: number;
   email: string;
   full_name: string;
   is_admin: boolean;
+  default_provider: RateProvider;
   created_at: string;
 };
 
@@ -121,4 +124,19 @@ export type UnreadCount = {
 
 export type ReadAllResult = {
   updated: number;
+};
+
+export type ProfileUpdateInput = {
+  full_name?: string;
+  email?: string;
+  default_provider?: RateProvider;
+};
+
+export type PasswordChangeInput = {
+  current_password: string;
+  new_password: string;
+};
+
+export type AccountDeleteInput = {
+  password: string;
 };
