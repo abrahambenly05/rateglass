@@ -2,9 +2,9 @@
 
 **Exchange rates, crystal clear.**
 
-RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily reference rates from the European Central Bank (ECB) and Bank Indonesia (BI), stores their history, and presents them through a clean web dashboard with a converter, historical charts, and a currency list.
+RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily reference rates from the European Central Bank (ECB) and Bank Indonesia (BI), stores their history, and presents them through a clean web dashboard with a converter, historical charts, a currency list, and personal features such as favorites and rate alerts.
 
-> **Status:** 🚧 In development (Phase 3: User Features)
+> **Status:** 🚧 In development (Phase 4: Polish, Testing & Deployment)
 
 > **Note:** RateGlass shows **reference rates** for information only. They are not the rates offered by banks or money changers, and the app never handles payments or transactions.
 
@@ -19,11 +19,14 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 - **Rate detail**: historical chart (1W, 1M, 3M, 6M, 1Y, All) with high, low, and average
 - **Currencies list**: search, filter by region, and sort by rate or daily change
 - **Two sources**: switch between Bank Indonesia and ECB reference rates on every page
+- **Accounts**: register and sign in with email and password
+- **Favorites**: save the currency pairs you follow and see them on your dashboard
+- **Rate alerts**: get notified when a rate goes above or below your target, checked after every sync
+- **Notifications**: in-app notifications with an unread badge in the navigation bar
+- **Profile and settings**: update your name and email, choose a default rate source, change your password, or delete your account
 
 ### Planned
 
-- **Favorites**: save the currency pairs you follow
-- **Rate alerts**: get notified when a rate goes above or below your target
 - **Provider comparison**: ECB vs Bank Indonesia rates side by side
 - **Admin panel**: sync logs, manual sync, and currency management
 - **Scheduled sync**, **CSV export**, and **dark mode**
@@ -37,7 +40,7 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Axios, Recharts |
 | Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic, httpx |
 | Database | PostgreSQL 16 |
-| Auth (planned) | JWT, bcrypt |
+| Auth | JWT (PyJWT), bcrypt |
 | Data source | [Frankfurter API](https://frankfurter.dev) (ECB and Bank Indonesia reference rates) |
 | Testing (planned) | Pytest, Vitest |
 | DevOps | Docker, Docker Compose, GitHub Actions (planned) |
@@ -48,10 +51,11 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 
 ```
 Frankfurter API ──► Sync job ──► PostgreSQL ──► FastAPI ──► React dashboard
-                                                (REST API)
+                       │                        (REST API)
+                       └──► Alert checker ──► Notifications
 ```
 
-The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. For now the sync job is run manually; a daily schedule is planned for Phase 4.
+The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. For now the sync job is run manually; a daily schedule is planned for Phase 4.
 
 ---
 
@@ -63,15 +67,16 @@ rateglass/
 │   ├── alembic/              # database migrations
 │   └── app/
 │       ├── api/routes/       # API endpoints
-│       ├── core/             # configuration
+│       ├── core/             # configuration and security
 │       ├── db/               # database connection and seed data
-│       ├── jobs/             # rate sync job
+│       ├── jobs/             # rate sync and alert checker
 │       ├── models/           # SQLAlchemy models
 │       ├── schemas/          # Pydantic schemas
-│       └── services/         # external API clients
+│       └── services/         # external API clients and notifications
 ├── frontend/
 │   └── src/
 │       ├── components/       # layout, UI, and page components
+│       ├── context/          # authentication state
 │       ├── hooks/            # TanStack Query hooks
 │       ├── lib/              # API client, types, and helpers
 │       └── pages/            # route pages
@@ -129,11 +134,14 @@ python -m app.db.seed
 ### 5. Load exchange rates
 
 ```bash
-# Latest rates
+# Latest rates (also checks rate alerts)
 python -m app.jobs.sync
 
 # Optional: historical rates since 2024
 python -m app.jobs.sync --from 2024-01-01
+
+# Optional: check rate alerts only
+python -m app.jobs.alerts
 ```
 
 ### 6. Run the backend
@@ -160,6 +168,8 @@ The dashboard is available at `http://localhost:5173`. The frontend uses `http:/
 
 ## API Endpoints
 
+### Public
+
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | API health check |
@@ -170,6 +180,35 @@ The dashboard is available at `http://localhost:5173`. The frontend uses `http:/
 
 `provider` accepts `BI` or `ECB`.
 
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/auth/register` | Create an account and return an access token |
+| POST | `/auth/login` | Sign in and return an access token |
+| GET | `/auth/me` | Current user |
+| PATCH | `/auth/me` | Update name, email, or default rate source |
+| POST | `/auth/me/password` | Change password |
+| DELETE | `/auth/me` | Delete the account and all of its data |
+
+### User features
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/favorites` | List saved currency pairs |
+| POST | `/favorites` | Save a currency pair |
+| DELETE | `/favorites/{id}` | Remove a saved pair |
+| GET | `/alerts` | List rate alerts |
+| POST | `/alerts` | Create a rate alert |
+| PATCH | `/alerts/{id}` | Update or re-arm an alert |
+| DELETE | `/alerts/{id}` | Delete an alert |
+| GET | `/notifications` | List the latest notifications |
+| GET | `/notifications/unread-count` | Number of unread notifications |
+| POST | `/notifications/{id}/read` | Mark a notification as read |
+| POST | `/notifications/read-all` | Mark all notifications as read |
+
+Endpoints under `/auth/me`, `/favorites`, `/alerts`, and `/notifications` require an `Authorization: Bearer <token>` header.
+
 ---
 
 ## Roadmap
@@ -177,7 +216,7 @@ The dashboard is available at `http://localhost:5173`. The frontend uses `http:/
 - [x] **Setup**: repository, folder structure, environment config, PostgreSQL via Docker
 - [x] **Phase 1: Foundation & Data Pipeline**: database models, Frankfurter client, sync job, historical backfill, rates endpoints
 - [x] **Phase 2: Public Dashboard**: Home, Converter, Rate Detail, Currencies, 404
-- [ ] **Phase 3: User Features**: authentication, favorites, rate alerts, notifications, profile and settings
+- [x] **Phase 3: User Features**: authentication, favorites, rate alerts, notifications, profile and settings
 - [ ] **Phase 4: Polish, Testing & Deployment**: provider comparison, admin panel, about and FAQ, scheduled sync, tests, CI, deployment
 
 ---
