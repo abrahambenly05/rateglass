@@ -9,6 +9,7 @@ import { useLatestRates } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
 import { formatDate, formatNumber } from "../lib/format";
 import { getPairRate } from "../lib/pairs";
+import { getProviderName } from "../lib/providers";
 import type { Favorite, LatestRate } from "../lib/types";
 
 function getGreeting(): string {
@@ -27,9 +28,10 @@ function getPairLink(favorite: Favorite): string {
 type FavoriteCardProps = {
   favorite: Favorite;
   rates: LatestRate[];
+  providerName: string;
 };
 
-function FavoriteCard({ favorite, rates }: FavoriteCardProps) {
+function FavoriteCard({ favorite, rates, providerName }: FavoriteCardProps) {
   const pair = getPairRate(favorite.base, favorite.quote, rates);
 
   return (
@@ -46,7 +48,7 @@ function FavoriteCard({ favorite, rates }: FavoriteCardProps) {
       {pair ? (
         <span className="text-2xl font-bold tracking-tight">{formatNumber(pair.rate)}</span>
       ) : (
-        <span className="text-sm text-muted">Not published by Bank Indonesia</span>
+        <span className="text-sm text-muted">Not published by {providerName}</span>
       )}
       <span className="text-xs text-muted">
         1 {favorite.base} in {favorite.quote}
@@ -58,7 +60,9 @@ function FavoriteCard({ favorite, rates }: FavoriteCardProps) {
 export function DashboardPage() {
   const { user } = useAuth();
   const favoritesQuery = useFavorites();
-  const ratesQuery = useLatestRates("BI");
+  const provider = user?.default_provider ?? "BI";
+  const providerName = getProviderName(provider);
+  const ratesQuery = useLatestRates(provider);
 
   const favorites = favoritesQuery.data ?? [];
   const rates = ratesQuery.data?.rates ?? [];
@@ -80,7 +84,7 @@ export function DashboardPage() {
           </h1>
           <p className="text-muted">
             {latestDate
-              ? `Bank Indonesia reference rates, ${formatDate(latestDate)}`
+              ? `${providerName} reference rates, ${formatDate(latestDate)}`
               : "Your saved currency pairs"}
           </p>
         </div>
@@ -123,14 +127,24 @@ export function DashboardPage() {
         {!isLoading && !isError && favorites.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {favorites.map((favorite) => (
-              <FavoriteCard key={favorite.id} favorite={favorite} rates={rates} />
+              <FavoriteCard
+                key={favorite.id}
+                favorite={favorite}
+                rates={rates}
+                providerName={providerName}
+              />
             ))}
           </div>
         )}
       </section>
 
       <p className="text-sm text-muted">
-        Rates shown are Bank Indonesia reference rates, for information only.
+        Rates shown are {providerName} reference rates, for information only. You can change the
+        source in{" "}
+        <Link to="/settings" className="font-semibold text-primary-dark hover:underline">
+          Settings
+        </Link>
+        .
       </p>
     </div>
   );

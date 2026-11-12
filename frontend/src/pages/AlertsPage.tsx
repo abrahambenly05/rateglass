@@ -1,15 +1,18 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { CurrencySelect } from "../components/converter/CurrencySelect";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useAlerts, useCreateAlert, useDeleteAlert, useUpdateAlert } from "../hooks/useAlerts";
+import { useAuth } from "../hooks/useAuth";
 import { useCurrencies } from "../hooks/useCurrencies";
 import { useLatestRates } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
 import { getErrorMessage } from "../lib/errors";
 import { formatDate, formatNumber } from "../lib/format";
 import { getPairRate } from "../lib/pairs";
+import { getProviderName } from "../lib/providers";
 import type { AlertDirection, LatestRate, RateAlert } from "../lib/types";
 
 type Filter = "all" | "watching" | "triggered";
@@ -37,7 +40,7 @@ function describeAlert(alert: RateAlert, rates: LatestRate[]): string {
 
   const pair = getPairRate(alert.base, alert.quote, rates);
   if (!pair) {
-    return `Not published by ${alert.provider === "ECB" ? "ECB" : "Bank Indonesia"}`;
+    return `Not published by ${getProviderName(alert.provider)}`;
   }
   if (isTargetReached(alert, pair.rate)) {
     return `Now ${formatNumber(pair.rate)} · target reached, triggers after the next sync${source}`;
@@ -110,6 +113,8 @@ function AlertRow({ alert, rates, busy, onEdit, onRearm, onDelete }: AlertRowPro
 }
 
 export function AlertsPage() {
+  const { user } = useAuth();
+  const defaultProvider = user?.default_provider ?? "BI";
   const alertsQuery = useAlerts();
   const currenciesQuery = useCurrencies();
   const biRatesQuery = useLatestRates("BI");
@@ -133,7 +138,8 @@ export function AlertsPage() {
 
   const editingAlert = alerts.find((alert) => alert.id === editingId) ?? null;
   const formQuote = editingAlert?.quote ?? HOME_CURRENCY;
-  const formRates = ratesFor(editingAlert?.provider ?? "BI");
+  const formProvider = editingAlert?.provider ?? defaultProvider;
+  const formRates = ratesFor(formProvider);
   const currentRate = getPairRate(base, formQuote, formRates)?.rate;
   const baseCurrencies = (currenciesQuery.data ?? []).filter(
     (currency) => currency.code !== HOME_CURRENCY,
@@ -181,7 +187,12 @@ export function AlertsPage() {
           changes: { direction, target_rate: value },
         });
       } else {
-        await createAlert.mutateAsync({ base, direction, target_rate: value });
+        await createAlert.mutateAsync({
+          base,
+          provider: defaultProvider,
+          direction,
+          target_rate: value,
+        });
       }
       resetForm();
     } catch (error) {
@@ -209,8 +220,13 @@ export function AlertsPage() {
     void runAction(() => deleteAlert.mutateAsync(alert.id));
   }
 
-  const isLoading = alertsQuery.isPending || currenciesQuery.isPending || biRatesQuery.isPending;
-  const isError = alertsQuery.isError || currenciesQuery.isError || biRatesQuery.isError;
+  const isLoading =
+    alertsQuery.isPending ||
+    currenciesQuery.isPending ||
+    biRatesQuery.isPending ||
+    ecbRatesQuery.isPending;
+  const isError =
+    alertsQuery.isError || currenciesQuery.isError || biRatesQuery.isError || ecbRatesQuery.isError;
 
   return (
     <div className="flex flex-col gap-8">
@@ -229,6 +245,7 @@ export function AlertsPage() {
             void alertsQuery.refetch();
             void currenciesQuery.refetch();
             void biRatesQuery.refetch();
+            void ecbRatesQuery.refetch();
           }}
         />
       )}
@@ -271,8 +288,10 @@ export function AlertsPage() {
                 )}
                 <span className="text-sm text-muted">
                   {currentRate !== undefined
-                    ? `Current rate ${formatNumber(currentRate)} ${formQuote}`
-                    : "Not published by this source yet"}
+                    ? `Current rate ${formatNumber(currentRate)} ${formQuote} · ${getProviderName(
+                        formProvider,
+                      )}`
+                    : `Not published by ${getProviderName(formProvider)}`}
                 </span>
               </div>
 
@@ -347,8 +366,12 @@ export function AlertsPage() {
               </div>
 
               <p className="text-xs text-muted">
-                New alerts use Bank Indonesia reference rates. You'll get a notification when one
-                is triggered.
+                New alerts use {getProviderName(defaultProvider)} reference rates, which you can
+                change in{" "}
+                <Link to="/settings" className="font-semibold text-primary-dark hover:underline">
+                  Settings
+                </Link>
+                . You'll get a notification when one is triggered.
               </p>
             </form>
           </section>
@@ -361,7 +384,11 @@ export function AlertsPage() {
               <h2 id="alert-list-heading" className="text-xl font-bold">
                 Your alerts
               </h2>
-              <div role="group" aria-label="Filter alerts" className="flex gap-1 rounded-xl bg-soft p-1">
+              <div
+                role="group"
+                aria-label="Filter alerts"
+                className="flex gap-1 rounded-xl bg-soft p-1"
+              >
                 {FILTERS.map((option) => (
                   <button
                     key={option.value}

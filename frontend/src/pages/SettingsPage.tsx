@@ -74,7 +74,7 @@ function ProfileForm({ user }: { user: User }) {
   }
 
   return (
-    <form 
+    <form
       onSubmit={(event) => {
         event.preventDefault();
         void handleSubmit();
@@ -83,7 +83,7 @@ function ProfileForm({ user }: { user: User }) {
     >
       <section
         aria-labelledby="profile-heading"
-        className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-6" 
+        className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-6"
       >
         <h2 id="profile-heading" className="text-xl font-bold">
           Profile
@@ -112,7 +112,7 @@ function ProfileForm({ user }: { user: User }) {
               maxLength={100}
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
-              className={INPUT_CLASS} 
+              className={INPUT_CLASS}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -126,7 +126,7 @@ function ProfileForm({ user }: { user: User }) {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className={INPUT_CLASS} 
+              className={INPUT_CLASS}
             />
           </div>
         </div>
@@ -134,7 +134,7 @@ function ProfileForm({ user }: { user: User }) {
 
       <section
         aria-labelledby="preferences-heading"
-        className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-6" 
+        className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-6"
       >
         <h2 id="preferences-heading" className="text-xl font-bold">
           Preferences
@@ -150,7 +150,7 @@ function ProfileForm({ user }: { user: User }) {
           <div
             role="group"
             aria-labelledby="settings-provider-label"
-            className="flex gap-1 rounded-xl bg-soft p-1" 
+            className="flex gap-1 rounded-xl bg-soft p-1"
           >
             {PROVIDERS.map((item) => (
               <button
@@ -162,7 +162,7 @@ function ProfileForm({ user }: { user: User }) {
                   provider === item.code
                     ? "bg-surface text-primary-dark"
                     : "text-muted hover:text-ink"
-                }`} 
+                }`}
               >
                 {item.name}
               </button>
@@ -197,9 +197,8 @@ function ProfileForm({ user }: { user: User }) {
         </button>
         <button
           type="submit"
-
           disabled={!hasChanges || updateProfile.isPending}
-          className="h-12 rounded-xl bg-primary px-5 font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-50" 
+          className="h-12 rounded-xl bg-primary px-5 font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-50"
         >
           {updateProfile.isPending ? "Saving..." : "Save changes"}
         </button>
@@ -311,7 +310,7 @@ function PasswordSection() {
                 required
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
-                className={INPUT_CLASS} 
+                className={INPUT_CLASS}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -343,7 +342,7 @@ function PasswordSection() {
             <button
               type="submit"
               disabled={changePassword.isPending}
-              className="h-11 rounded-xl bg-primary px-4 font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-60" 
+              className="h-11 rounded-xl bg-primary px-4 font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-60"
             >
               {changePassword.isPending ? "Saving..." : "Update password"}
             </button>
@@ -396,7 +395,7 @@ function DeleteAccountSection() {
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            className="rounded-lg border border-down/40 px-4 py-2 text-sm font-semibold text-down hover:bg-down/10" 
+            className="rounded-lg border border-down/40 px-4 py-2 text-sm font-semibold text-down hover:bg-down/10"
           >
             Delete account
           </button>
@@ -404,7 +403,7 @@ function DeleteAccountSection() {
       </div>
 
       {isOpen && (
-        <form 
+        <form
           onSubmit={(event) => {
             event.preventDefault();
             void handleSubmit();
@@ -422,7 +421,7 @@ function DeleteAccountSection() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={INPUT_CLASS} 
+              className={INPUT_CLASS}
             />
           </div>
 
@@ -432,14 +431,14 @@ function DeleteAccountSection() {
             <button
               type="button"
               onClick={closeForm}
-              className="h-11 rounded-xl border border-line px-4 font-semibold text-muted hover:bg-soft hover:text-ink" 
+              className="h-11 rounded-xl border border-line px-4 font-semibold text-muted hover:bg-soft hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={deleteAccount.isPending}
-              className="h-11 rounded-xl bg-down px-4 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60" 
+              className="h-11 rounded-xl bg-down px-4 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {deleteAccount.isPending ? "Deleting..." : "Delete my account"}
             </button>
