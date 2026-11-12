@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router-dom";
 import { RequireAuth } from "./components/auth/RequireAuth";
 import { RootLayout } from "./components/layout/RootLayout";
 import { AlertsPage } from "./pages/AlertsPage";
+import { ComparePage } from "./pages/ComparePage";
 import { ConverterPage } from "./pages/ConverterPage";
 import { CurrenciesPage } from "./pages/CurrenciesPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
       { path: "converter", element: <ConverterPage /> },
       { path: "currencies", element: <CurrenciesPage /> },
       { path: "rates/:base", element: <RateDetailPage /> },
+      { path: "compare", element: <ComparePage /> },
       {
         path: "dashboard",
         element: (
