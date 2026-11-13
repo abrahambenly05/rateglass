@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 
 import { QuickConvert } from "../components/home/QuickConvert";
-import { RateCard } from "../components/home/RateCard"; 
-import { TrendChart } from "../components/home/TrendChart"; 
+import { RateCard } from "../components/home/RateCard";
+import { TrendChart } from "../components/home/TrendChart";
 import { ErrorState } from "../components/ui/ErrorState";
-import { Skeleton } from "../components/ui/Skeleton"; 
-import { useLatestRates } from "../hooks/useRates"; 
+import { Skeleton } from "../components/ui/Skeleton";
+import { useLatestRates } from "../hooks/useRates";
 import { formatDate } from "../lib/format";
 import type { LatestRate } from "../lib/types";
 
@@ -32,7 +32,7 @@ export function HomePage() {
           </h1>
           <p className="max-w-lg text-lg leading-relaxed text-muted">
             Track daily reference rates from the European Central Bank and Bank Indonesia, convert
-             between currencies, and explore how rates have moved over time. 
+            between currencies, and explore how rates have moved over time.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
@@ -76,5 +76,5 @@ export function HomePage() {
 
       <TrendChart base="USD" />
     </div>
-  )
+  );
 }
