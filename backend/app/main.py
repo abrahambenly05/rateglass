@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.api.deps import DbSession
-from app.api.routes import alerts, auth, currencies, favorites, notifications, rates
+from app.api.routes import admin, alerts, auth, currencies, favorites, notifications, rates
 
 app = FastAPI(
     title="RateGlass API",
@@ -21,6 +21,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(admin.router)
 app.include_router(rates.router)
 app.include_router(currencies.router)
 app.include_router(auth.router)
