@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { to: "/", label: "Home", end: true },
   { to: "/converter", label: "Converter", end: false },
   { to: "/currencies", label: "Currencies", end: false },
+  { to: "/compare", label: "Compare", end: false },
 ];
 
 export function Navbar() {
