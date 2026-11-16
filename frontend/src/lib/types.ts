@@ -140,3 +140,41 @@ export type PasswordChangeInput = {
 export type AccountDeleteInput = {
   password: string;
 };
+
+export type SyncStatus = "running" | "success" | "partial" | "failed";
+
+export type SyncLog = {
+  id: number;
+  provider_code: string;
+  started_at: string;
+  finished_at: string | null;
+  status: SyncStatus;
+  rows_saved: number;
+  message: string | null;
+};
+
+export type ProviderHealth = {
+  code: string;
+  name: string;
+  last_status: SyncStatus | null;
+  last_finished_at: string | null;
+};
+
+export type AdminOverview = {
+  last_sync: SyncLog | null;
+  providers: ProviderHealth[];
+  rates_stored: number;
+  active_alerts: number;
+  users: number;
+};
+
+export type AdminCurrency = {
+  code: string;
+  name: string;
+  is_active: boolean;
+  providers: string[];
+};
+
+export type SyncStarted = {
+  detail: string;
+};
