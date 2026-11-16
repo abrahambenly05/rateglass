@@ -17,9 +17,9 @@ export function formatPercent(value: number): string {
 
 export function formatDate(
   isoDate: string,
-  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric"},
+  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" },
 ): string {
-    return new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", options);
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", options);
 }
 
 /** Local date as YYYY-MM-DD, so the date doesn't shift because of UTC. */
@@ -34,4 +34,26 @@ export function daysAgo(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() - days);
   return toIsoDate(date);
+}
+
+const MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** Full timestamp in local time, e.g. "16 Nov, 09:18". */
+export function formatDateTime(isoDateTime: string): string {
+  const date = new Date(isoDateTime);
+  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${date.getDate()} ${MONTH_LABELS[date.getMonth()]}, ${time}`;
 }

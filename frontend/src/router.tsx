@@ -1,8 +1,10 @@
 import { createBrowserRouter } from "react-router-dom";
 
+import { RequireAdmin } from "./components/auth/RequireAdmin";
 import { RequireAuth } from "./components/auth/RequireAuth";
 import { RootLayout } from "./components/layout/RootLayout";
 import { AboutPage } from "./pages/AboutPage";
+import { AdminPage } from "./pages/AdminPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { ComparePage } from "./pages/ComparePage";
 import { ConverterPage } from "./pages/ConverterPage";
@@ -32,6 +34,14 @@ export const router = createBrowserRouter([
           <RequireAuth>
             <DashboardPage />
           </RequireAuth>
+        ),
+      },
+      {
+        path: "admin",
+        element: (
+          <RequireAdmin>
+            <AdminPage />
+          </RequireAdmin>
         ),
       },
       {

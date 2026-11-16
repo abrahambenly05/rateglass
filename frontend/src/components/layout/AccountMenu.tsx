@@ -42,6 +42,18 @@ export function AccountMenu() {
       >
         Alerts
       </NavLink>
+      {user.is_admin && (
+        <NavLink
+          to="/admin"
+          className={({ isActive }) =>
+            `rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+              isActive ? "bg-soft text-primary-dark" : "text-muted hover:bg-soft hover:text-ink"
+            }`
+          }
+        >
+          Admin
+        </NavLink>
+      )}
       <NotificationBell />
       <NavLink
         to="/settings"

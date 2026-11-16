@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.removeQueries({ queryKey: ["favorites"] });
     queryClient.removeQueries({ queryKey: ["alerts"] });
     queryClient.removeQueries({ queryKey: ["notifications"] });
+    queryClient.removeQueries({ queryKey: ["admin"] });
   }
 
   const value = {
