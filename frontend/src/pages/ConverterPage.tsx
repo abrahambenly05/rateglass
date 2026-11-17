@@ -9,7 +9,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
 import { useLatestRates } from "../hooks/useRates";
 import { buildRateMap, convert, HOME_CURRENCY } from "../lib/convert";
-import { formatDate, formatNumber } from "../lib/format";
+import { formatDate, formatNumber, parseDecimal } from "../lib/format";
 
 const PROVIDERS = [
   { code: "BI", name: "Bank Indonesia" },
@@ -47,9 +47,8 @@ export function ConverterPage() {
     );
   }
 
-  const amount = Number(amountText);
-  const isValid = amountText.trim() !== "" && Number.isFinite(amount) && amount >= 0;
-  const result = isValid ? convert(amount, from, to, rateMap) : null;
+  const amount = parseDecimal(amountText);
+  const result = amount !== null ? convert(amount, from, to, rateMap) : null;
   const unitRate = convert(1, from, to, rateMap);
   const missing = [from, to].filter((code) => rateMap[code] === undefined);
 
@@ -129,15 +128,16 @@ export function ConverterPage() {
                 </label>
                 <input
                   id="cv-amount"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="any"
+                  autoComplete="off"
                   value={amountText}
                   onChange={(event) => updateParams({ amount: event.target.value })}
                   className="h-16 min-w-0 rounded-xl border border-line bg-background px-5 text-2xl font-bold outline-none focus:border-primary"
                 />
-                {!isValid && <p className="text-sm text-down">Enter an amount of 0 or more.</p>}
+                {amount === null && (
+                  <p className="text-sm text-down">Enter an amount of 0 or more.</p>
+                )}
               </div>
 
               <div className="flex flex-col gap-2">
@@ -166,8 +166,7 @@ export function ConverterPage() {
                   </>
                 ) : (
                   <span className="text-sm text-down">
-                    {missing.join(" and ")} isn't published by {providerName}. Try the other
-                    source.
+                    {missing.join(" and ")} isn't published by {providerName}. Try the other source.
                   </span>
                 )}
               </div>
@@ -200,12 +199,7 @@ export function ConverterPage() {
             <RangeCards base={foreign} provider={provider} />
           )}
 
-          <MultiConvert
-            amount={isValid ? amount : null}
-            from={from}
-            rateMap={rateMap}
-            currencies={currencies}
-          />
+          <MultiConvert amount={amount} from={from} rateMap={rateMap} currencies={currencies} />
 
           <p className="text-center text-sm text-muted">
             Reference rates are for information only and differ from the rates banks and money

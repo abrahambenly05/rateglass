@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { formatDate, formatNumber } from "../../lib/format";
+import { formatDate, formatNumber, parseDecimal } from "../../lib/format";
 import type { LatestRate } from "../../lib/types";
 
 type QuickConvertProps = {
@@ -13,9 +13,8 @@ export function QuickConvert({ rates }: QuickConvertProps) {
   const [toIdr, setToIdr] = useState(true);
 
   const selected = rates.find((rate) => rate.base === code) ?? rates[0];
-  const parsed = Number(amount);
-  const isValid = amount.trim() !== "" && Number.isFinite(parsed) && parsed >= 0;
-  const result = isValid ? (toIdr ? parsed * selected.rate : parsed / selected.rate) : null;
+  const parsed = parseDecimal(amount);
+  const result = parsed === null ? null : toIdr ? parsed * selected.rate : parsed / selected.rate;
 
   const currencySelect = (
     <select
@@ -49,17 +48,16 @@ export function QuickConvert({ rates }: QuickConvertProps) {
         <div className="flex gap-2">
           <input
             id="qc-amount"
-            type="number"
+            type="text"
             inputMode="decimal"
-            min="0"
-            step="any"
+            autoComplete="off"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-background px-4 text-lg font-semibold outline-none focus:border-primary"
           />
           {toIdr ? currencySelect : idrLabel}
         </div>
-        {!isValid && <p className="text-sm text-down">Enter an amount of 0 or more.</p>}
+        {parsed === null && <p className="text-sm text-down">Enter an amount of 0 or more.</p>}
       </div>
 
       <button

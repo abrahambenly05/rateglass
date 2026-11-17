@@ -10,7 +10,7 @@ import { useCurrencies } from "../hooks/useCurrencies";
 import { useLatestRates } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
 import { getErrorMessage } from "../lib/errors";
-import { formatDate, formatNumber } from "../lib/format";
+import { formatDate, formatNumber, parseDecimal, toDecimalInput } from "../lib/format";
 import { getPairRate } from "../lib/pairs";
 import { getProviderName } from "../lib/providers";
 import type { AlertDirection, LatestRate, RateAlert } from "../lib/types";
@@ -46,7 +46,8 @@ function describeAlert(alert: RateAlert, rates: LatestRate[]): string {
     return `Now ${formatNumber(pair.rate)} · target reached, triggers after the next sync${source}`;
   }
   const distance = Math.abs(pair.rate - alert.target_rate);
-  return `Now ${formatNumber(pair.rate)} · ${formatNumber(distance)} away${source}`;
+  const distanceText = distance.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+  return `Now ${formatNumber(pair.rate)} · ${distanceText} away${source}`;
 }
 
 type AlertRowProps = {
@@ -168,14 +169,14 @@ export function AlertsPage() {
     setEditingId(alert.id);
     setBase(alert.base);
     setDirection(alert.direction);
-    setTarget(String(alert.target_rate));
+    setTarget(toDecimalInput(alert.target_rate));
     setFormError(null);
   }
 
   async function handleSubmit() {
     setFormError(null);
-    const value = Number(target);
-    if (!Number.isFinite(value) || value <= 0) {
+    const value = parseDecimal(target);
+    if (value === null || value <= 0) {
       setFormError("Enter a target rate above 0.");
       return;
     }
@@ -328,12 +329,11 @@ export function AlertsPage() {
                 </label>
                 <input
                   id="alert-target"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="any"
+                  autoComplete="off"
                   required
-                  placeholder={currentRate !== undefined ? String(Math.round(currentRate)) : "0"}
+                  placeholder={currentRate !== undefined ? formatNumber(currentRate) : "0"}
                   value={target}
                   onChange={(event) => setTarget(event.target.value)}
                   className="h-12 rounded-xl border border-line bg-background px-4 text-lg font-semibold outline-none focus:border-primary"
