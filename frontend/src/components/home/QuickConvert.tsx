@@ -16,7 +16,7 @@ export function QuickConvert({ rates }: QuickConvertProps) {
   const parsed = Number(amount);
   const isValid = amount.trim() !== "" && Number.isFinite(parsed) && parsed >= 0;
   const result = isValid ? (toIdr ? parsed * selected.rate : parsed / selected.rate) : null;
-  
+
   const currencySelect = (
     <select
       aria-label="Foreign currency"
@@ -37,9 +37,9 @@ export function QuickConvert({ rates }: QuickConvertProps) {
       IDR
     </span>
   );
-  
+
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6">
+    <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-6">
       <h2 className="text-lg font-semibold">Quick convert</h2>
 
       <div className="flex flex-col gap-2">

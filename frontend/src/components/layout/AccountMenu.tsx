@@ -4,16 +4,20 @@ import { useAuth } from "../../hooks/useAuth";
 import { getInitials } from "../../lib/user";
 import { NotificationBell } from "./NotificationBell";
 
-export function AccountMenu() {
+type AccountMenuProps = {
+  className?: string;
+};
+
+export function AccountMenu({ className = "flex items-center gap-3" }: AccountMenuProps) {
   const { user, isLoading, logout } = useAuth();
 
   if (isLoading) {
-    return <div className="h-10 w-40" aria-hidden="true" />;
+    return <div className={`h-10 w-40 ${className}`} aria-hidden="true" />;
   }
 
   if (!user) {
     return (
-      <div className="flex items-center gap-2">
+      <div className={className}>
         <Link
           to="/login"
           className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-primary-dark hover:bg-soft"
@@ -31,7 +35,7 @@ export function AccountMenu() {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className={className}>
       <NavLink
         to="/alerts"
         className={({ isActive }) =>

@@ -22,7 +22,7 @@ export function HomePage() {
 
   return (
     <div className="flex flex-col gap-12">
-      <section className="grid items-center gap-10 lg:grid-cols-2">
+      <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
           <span className="self-start rounded-full bg-soft px-3 py-1.5 text-sm font-semibold text-primary-dark">
             {latestDate ? `Reference rates · ${formatDate(latestDate)}` : "Reference rates"}
