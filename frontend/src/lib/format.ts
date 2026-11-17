@@ -19,7 +19,9 @@ export function formatDate(
   isoDate: string,
   options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" },
 ): string {
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", options);
+  const formatted = new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", options);
+  // en-GB shortens September to "Sept"; use "Sep" like the other months.
+  return formatted.replace(/\bSept\b/, "Sep");
 }
 
 /** Local date as YYYY-MM-DD, so the date doesn't shift because of UTC. */
