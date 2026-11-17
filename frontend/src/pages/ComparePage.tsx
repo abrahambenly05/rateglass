@@ -26,10 +26,15 @@ const HISTORY_MONTHS = 3;
 const ECB_COLOR = "var(--color-accent)";
 const BI_COLOR = "var(--color-primary)";
 
-const percentFormat = new Intl.NumberFormat("id-ID", {
+// Always two decimals, so values line up in the cards and the table.
+const twoDecimals = new Intl.NumberFormat("id-ID", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+
+function formatRate(value: number): string {
+  return twoDecimals.format(value);
+}
 
 const MONTH_LABELS = [
   "Jan",
@@ -60,7 +65,7 @@ function monthsAgo(months: number): string {
 
 function formatSignedPercent(value: number): string {
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return `${sign}${percentFormat.format(Math.abs(value))}%`;
+  return `${sign}${twoDecimals.format(Math.abs(value))}%`;
 }
 
 // Difference of Bank Indonesia against the ECB, in percent.
@@ -86,7 +91,7 @@ function ProviderCard({ name, rate, quote }: ProviderCardProps) {
       <span className="text-sm font-semibold text-muted">{name}</span>
       {rate ? (
         <>
-          <span className="text-3xl font-bold tracking-tight">{formatNumber(rate.rate)}</span>
+          <span className="text-3xl font-bold tracking-tight">{formatRate(rate.rate)}</span>
           <span className="text-sm text-muted">
             {quote} · Published {formatDate(rate.rate_date)}
           </span>
@@ -151,14 +156,16 @@ export function ComparePage() {
     return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   }, [ecbHistoryQuery.data, biHistoryQuery.data]);
 
-  // One axis tick per month, on the first date that has data.
+  // One axis tick per month, on the first date that has data. The first month is
+  // skipped: it only starts partway through and its label would sit on the Y axis.
   const monthTicks = useMemo(() => {
+    const firstMonth = chartData[0]?.date.slice(0, 7);
     const seen = new Set<string>();
     return chartData
       .map((point) => point.date)
       .filter((date) => {
         const month = date.slice(0, 7);
-        if (seen.has(month)) return false;
+        if (month === firstMonth || seen.has(month)) return false;
         seen.add(month);
         return true;
       });
@@ -191,7 +198,7 @@ export function ComparePage() {
           </p>
         </div>
         {!isLoading && !isError && (
-          <div className="w-full max-w-xs">
+          <div className="w-full sm:max-w-xs">
             <CurrencySelect
               id="compare-base"
               label="Currency"
@@ -217,19 +224,19 @@ export function ComparePage() {
 
       {!isLoading && !isError && (
         <>
-          <section aria-label="Latest rates" className="grid gap-4 md:grid-cols-3">
+          <section aria-label="Latest rates" className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <ProviderCard name="European Central Bank" rate={ecbRate} quote={HOME_CURRENCY} />
             <div className="flex flex-col gap-2 rounded-3xl bg-soft p-6">
               <span className="text-sm font-semibold text-primary-dark">Difference</span>
               {difference !== null && differencePercent !== null ? (
                 <>
                   <span className="text-3xl font-bold tracking-tight">
-                    {formatNumber(Math.abs(difference))} {HOME_CURRENCY}
+                    {formatRate(Math.abs(difference))} {HOME_CURRENCY}
                   </span>
                   <span className="text-sm text-muted">
                     {difference === 0
                       ? "Both providers publish the same rate"
-                      : `Bank Indonesia is ${percentFormat.format(
+                      : `Bank Indonesia is ${twoDecimals.format(
                           Math.abs(differencePercent),
                         )}% ${difference > 0 ? "higher" : "lower"}`}
                   </span>
@@ -269,12 +276,14 @@ export function ComparePage() {
                       dataKey="date"
                       ticks={monthTicks}
                       tickFormatter={formatMonth}
+                      tickMargin={8}
                       tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       domain={["auto", "auto"]}
+                      padding={{ top: 16, bottom: 8 }}
                       tickFormatter={(value: number) => formatNumber(value)}
                       width={80}
                       tick={{ fill: "var(--color-muted)", fontSize: 12 }}
@@ -282,7 +291,7 @@ export function ComparePage() {
                       tickLine={false}
                     />
                     <Tooltip
-                      formatter={(value) => formatNumber(Number(value))}
+                      formatter={(value) => formatRate(Number(value))}
                       labelFormatter={(label) => formatDate(String(label))}
                     />
                     <Legend />
@@ -312,60 +321,62 @@ export function ComparePage() {
 
           <section
             aria-labelledby="compare-table-heading"
-            className="flex flex-col gap-2 overflow-x-auto rounded-3xl border border-line bg-surface p-6"
+            className="flex flex-col gap-2 rounded-3xl border border-line bg-surface p-6"
           >
             <h2 id="compare-table-heading" className="text-xl font-bold">
               All pairs both providers publish
             </h2>
-            <table className="w-full min-w-140 border-collapse text-sm">
-              <thead>
-                <tr className="text-xs text-muted">
-                  <th scope="col" className="py-3 text-left font-semibold">
-                    Pair
-                  </th>
-                  <th scope="col" className="py-3 text-right font-semibold">
-                    ECB
-                  </th>
-                  <th scope="col" className="py-3 text-right font-semibold">
-                    Bank Indonesia
-                  </th>
-                  <th scope="col" className="py-3 text-right font-semibold">
-                    Difference
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {sharedCurrencies.map((currency) => {
-                  const ecb = ecbByCode.get(currency.code);
-                  const bi = biByCode.get(currency.code);
-                  if (!ecb || !bi) return null;
-                  const isSelected = currency.code === base;
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-140 border-collapse text-sm">
+                <thead>
+                  <tr className="text-xs text-muted">
+                    <th scope="col" className="py-3 text-left font-semibold">
+                      Pair
+                    </th>
+                    <th scope="col" className="py-3 text-right font-semibold">
+                      ECB
+                    </th>
+                    <th scope="col" className="py-3 text-right font-semibold">
+                      Bank Indonesia
+                    </th>
+                    <th scope="col" className="py-3 text-right font-semibold">
+                      Difference
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sharedCurrencies.map((currency) => {
+                    const ecb = ecbByCode.get(currency.code);
+                    const bi = biByCode.get(currency.code);
+                    if (!ecb || !bi) return null;
+                    const isSelected = currency.code === base;
 
-                  return (
-                    <tr
-                      key={currency.code}
-                      className={`border-t border-line ${isSelected ? "bg-soft/60" : ""}`}
-                    >
-                      <td className="py-3">
-                        <button
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => selectBase(currency.code)}
-                          className="font-semibold text-primary-dark hover:underline"
-                        >
-                          {currency.code} / {HOME_CURRENCY}
-                        </button>
-                      </td>
-                      <td className="py-3 text-right">{formatNumber(ecb.rate)}</td>
-                      <td className="py-3 text-right">{formatNumber(bi.rate)}</td>
-                      <td className="py-3 text-right font-semibold">
-                        {formatSignedPercent(getDifferencePercent(ecb.rate, bi.rate))}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    return (
+                      <tr
+                        key={currency.code}
+                        className={`border-t border-line ${isSelected ? "bg-soft/60" : ""}`}
+                      >
+                        <td className="py-3">
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => selectBase(currency.code)}
+                            className="font-semibold text-primary-dark hover:underline"
+                          >
+                            {currency.code} / {HOME_CURRENCY}
+                          </button>
+                        </td>
+                        <td className="py-3 text-right tabular-nums">{formatRate(ecb.rate)}</td>
+                        <td className="py-3 text-right tabular-nums">{formatRate(bi.rate)}</td>
+                        <td className="py-3 text-right font-semibold tabular-nums">
+                          {formatSignedPercent(getDifferencePercent(ecb.rate, bi.rate))}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <p className="text-sm text-muted">
