@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 
 import { useChangePassword, useDeleteAccount, useUpdateProfile } from "../hooks/useAccount";
 import { useAuth } from "../hooks/useAuth";
@@ -354,7 +353,6 @@ function PasswordSection() {
 }
 
 function DeleteAccountSection() {
-  const navigate = useNavigate();
   const deleteAccount = useDeleteAccount();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -371,7 +369,6 @@ function DeleteAccountSection() {
     setError(null);
     try {
       await deleteAccount.mutateAsync({ password });
-      navigate("/", { replace: true });
     } catch (error) {
       setError(getErrorMessage(error));
     }
