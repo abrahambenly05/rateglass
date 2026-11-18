@@ -1,12 +1,12 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from fastapi.middleware.cors import CORSMiddleware
-
-from app.core.config import settings
 from app.api.deps import DbSession
+from app.api.responses import error_responses
 from app.api.routes import admin, alerts, auth, currencies, favorites, notifications, rates
+from app.core.config import settings
 
 app = FastAPI(
     title="RateGlass API",
@@ -33,7 +33,11 @@ app.include_router(notifications.router)
 def health_check():
     return {"status": "ok"}
 
-@app.get("/health/db", tags=["health"])
+@app.get(
+    "/health/db", 
+    tags=["health"],
+    responses=error_responses({503: "Database is unreachable"}),
+)
 def database_health_check(db: DbSession):
     try:
         db.execute(text("SELECT 1"))
