@@ -4,10 +4,15 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select, update
 
 from app.api.deps import CurrentUser, DbSession
+from app.api.responses import NOT_AUTHENTICATED, error_responses
 from app.models import Notification
 from app.schemas.notification import NotificationOut, ReadAllResult, UnreadCount
 
-router = APIRouter(prefix="/notifications", tags=["notifications"])
+router = APIRouter(
+    prefix="/notifications", 
+    tags=["notifications"],
+    responses=error_responses(NOT_AUTHENTICATED),
+)
 
 @router.get("", response_model=list[NotificationOut])
 def list_notifications(
@@ -32,7 +37,11 @@ def get_unread_count(current_user: CurrentUser, db: DbSession) -> UnreadCount:
     )
     return UnreadCount(unread=count or 0)
 
-@router.post("/{notification_id}/read", response_model=NotificationOut)
+@router.post(
+    "/{notification_id}/read", 
+    response_model=NotificationOut,
+    responses=error_responses({404: "Notification not found."}),
+)
 def mark_as_read(notification_id: int, current_user: CurrentUser, db: DbSession) -> Notification:
     notification = db.get(Notification, notification_id)
     if notification is None or notification.user_id != current_user.id:

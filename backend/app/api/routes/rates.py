@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession
+from app.api.responses import error_responses
 from app.models import ExchangeRate, Provider
 from app.schemas.rate import (
     HistoryPoint,
@@ -35,13 +36,19 @@ def _percent_change(new: Decimal, old: Decimal | None) -> float | None:
         return None
     return round(float((new - old) / old * 100), 4)
 
-@router.get("/latest", response_model=LatestRatesResponse)
+@router.get(
+    "/latest", 
+    response_model=LatestRatesResponse,
+    responses=error_responses({404: "Provider 'XYZ' not found"}),
+)
 def get_latest_rates(
     db: DbSession,
     provider: ProviderCode = "BI",
     quote: CurrencyCode = "IDR",
 ):
-    """Latest rate for every currency against the quote currency, with the change from the previous day."""
+    """Latest rate for every currency against the quote currency. 
+    Each rate includes the change from the previous published day.
+    """
     provider_code = _ensure_provider(db, provider)
     quote = quote.upper()
     
@@ -85,7 +92,18 @@ def get_latest_rates(
         
     return LatestRatesResponse(provider=provider_code, quote=quote, rates=rates)
 
-@router.get("/history", response_model=RateHistoryResponse)
+@router.get(
+    "/history", 
+    response_model=RateHistoryResponse,
+    responses=error_responses(
+        {
+            404: [
+                "Provider 'XYZ' not found",
+                "No USD/IDR rates from BI between 2026-01-01 and 2026-01-31",
+            ]
+        }
+    ),
+)
 def get_rate_history(
     db: DbSession,
     base: CurrencyCode,

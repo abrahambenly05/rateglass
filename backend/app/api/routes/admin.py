@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AdminUser, DbSession
+from app.api.responses import ADMIN_ONLY, error_responses
 from app.jobs.sync import QUOTE_CURRENCY, run_sync
 from app.models import Alert, Currency, ExchangeRate, Provider, SyncLog, User
 from app.schemas.admin import (
@@ -17,7 +18,7 @@ from app.schemas.admin import (
     SyncStarted,
 )
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], responses=error_responses(ADMIN_ONLY))
 
 # A "running" log older than this is treated as a crashed sync, not a running one.
 SYNC_TIMEOUT = timedelta(minutes=15)
@@ -84,7 +85,12 @@ def list_sync_logs(
     return list(db.scalars(stmt).all())
 
 
-@router.post("/sync", response_model=SyncStarted, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/sync",
+    response_model=SyncStarted,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses({409: "A sync is already running."}),
+)
 def start_sync(db: DbSession, _: AdminUser, background_tasks: BackgroundTasks) -> SyncStarted:
     cutoff = datetime.now(timezone.utc) - SYNC_TIMEOUT
     running = db.scalar(
@@ -127,7 +133,13 @@ def list_currencies(db: DbSession, _: AdminUser) -> list[AdminCurrencyOut]:
     ]
 
 
-@router.patch("/currencies/{code}", response_model=AdminCurrencyOut)
+@router.patch(
+    "/currencies/{code}", 
+    response_model=AdminCurrencyOut,
+    responses=error_responses(
+        {404: "Currency not found.", 400: "The home currency cannot be hidden."}
+    ),
+)
 def update_currency(
     code: str, payload: CurrencyUpdate, db: DbSession, _: AdminUser
 ) -> AdminCurrencyOut:
