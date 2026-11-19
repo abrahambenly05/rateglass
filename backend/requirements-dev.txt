@@ -1,0 +1,3 @@
+# Tools for development only: linting now, test later. Not needed to run the app.
+-r requirements.txt
+ruff==0.16.9

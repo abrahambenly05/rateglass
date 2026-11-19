@@ -1,0 +1,13 @@
+# Ruff: linter and formatter for the backend (same 100-character lines as Prettier).
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[lint]
+# E/W: pycodestyle, F: Pyflakes, I: import order, B: bugbear, UP: modern Python syntax.
+select = ["E", "W", "F", "I", "B", "UP"]
+# FastAPI uses depends() and Query() in default arguments on purpose.
+ignore = ["B008"]
+
+[lint.isort]
+known-first-party = ["app"]
