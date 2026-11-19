@@ -29,12 +29,14 @@ app.include_router(favorites.router)
 app.include_router(alerts.router)
 app.include_router(notifications.router)
 
+
 @app.get("/health", tags=["health"])
 def health_check():
     return {"status": "ok"}
 
+
 @app.get(
-    "/health/db", 
+    "/health/db",
     tags=["health"],
     responses=error_responses({503: "Database is unreachable"}),
 )

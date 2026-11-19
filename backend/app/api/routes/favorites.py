@@ -9,10 +9,11 @@ from app.models import Favorite
 from app.schemas.favorite import FavoriteCreate, FavoriteOut
 
 router = APIRouter(
-    prefix="/favorites", 
+    prefix="/favorites",
     tags=["favorites"],
     responses=error_responses(NOT_AUTHENTICATED),
 )
+
 
 @router.get("", response_model=list[FavoriteOut])
 def list_favorites(current_user: CurrentUser, db: DbSession) -> list[Favorite]:
@@ -23,9 +24,10 @@ def list_favorites(current_user: CurrentUser, db: DbSession) -> list[Favorite]:
     )
     return list(db.scalars(stmt))
 
+
 @router.post(
-    "", 
-    response_model=FavoriteOut, 
+    "",
+    response_model=FavoriteOut,
     status_code=status.HTTP_201_CREATED,
     responses=error_responses({409: "This pair is already in your favorites."}),
 )
@@ -44,9 +46,10 @@ def add_favorite(payload: FavoriteCreate, current_user: CurrentUser, db: DbSessi
         ) from None
     db.refresh(favorite)
     return favorite
-    
+
+
 @router.delete(
-    "/{favorite_id}", 
+    "/{favorite_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses({404: "Favorite not found."}),
 )

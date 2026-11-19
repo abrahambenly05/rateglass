@@ -5,9 +5,11 @@ from typing import Any
 
 from pydantic import BaseModel
 
+
 class ErrorResponse(BaseModel):
     detail: str
-    
+
+
 def error_responses(errors: dict[int, str | list[str]]) -> dict[int | str, dict[str, Any]]:
     """Builds the `responses` argument of a route from status codes and their error messages."""
     responses: dict[int | str, dict[str, Any]] = {}
@@ -27,6 +29,7 @@ def error_responses(errors: dict[int, str | list[str]]) -> dict[int | str, dict[
             "content": {"application/json": content},
         }
     return responses
+
 
 NOT_AUTHENTICATED: dict[int, str | list[str]] = {401: "Not authenticated."}
 ADMIN_ONLY: dict[int, str | list[str]] = {**NOT_AUTHENTICATED, 403: "Admin access required."}

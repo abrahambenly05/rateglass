@@ -8,12 +8,12 @@ from app.models.sync_log import SyncLog
 from app.models.user import User
 
 __all__ = [
-    "Alert", 
-    "Currency", 
-    "ExchangeRate", 
+    "Alert",
+    "Currency",
+    "ExchangeRate",
     "Favorite",
-    "Notification", 
-    "Provider", 
-    "SyncLog", 
-    "User"
+    "Notification",
+    "Provider",
+    "SyncLog",
+    "User",
 ]

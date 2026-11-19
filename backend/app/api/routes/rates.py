@@ -13,7 +13,7 @@ from app.schemas.rate import (
     HistoryPoint,
     HistoryStats,
     LatestRate,
-    LatestRatesResponse, 
+    LatestRatesResponse,
     RateHistoryResponse,
 )
 
@@ -25,19 +25,22 @@ ProviderCode = Annotated[str, Query(min_length=2, max_length=10, pattern="^[A-Za
 EIGHT_PLACES = Decimal("0.00000001")
 DEFAULT_HISTORY_DAYS = 30
 
+
 def _ensure_provider(db: Session, provider: str) -> str:
     code = provider.upper()
     if db.get(Provider, code) is None:
         raise HTTPException(status_code=404, detail=f"Provider '{code}' not found")
     return code
 
+
 def _percent_change(new: Decimal, old: Decimal | None) -> float | None:
     if old is None or old == 0:
         return None
     return round(float((new - old) / old * 100), 4)
 
+
 @router.get(
-    "/latest", 
+    "/latest",
     response_model=LatestRatesResponse,
     responses=error_responses({404: "Provider 'XYZ' not found"}),
 )
@@ -46,12 +49,12 @@ def get_latest_rates(
     provider: ProviderCode = "BI",
     quote: CurrencyCode = "IDR",
 ):
-    """Latest rate for every currency against the quote currency. 
+    """Latest rate for every currency against the quote currency.
     Each rate includes the change from the previous published day.
     """
     provider_code = _ensure_provider(db, provider)
     quote = quote.upper()
-    
+
     ranked = (
         select(
             ExchangeRate.base,
@@ -59,7 +62,7 @@ def get_latest_rates(
             ExchangeRate.rate_date,
             func.row_number()
             .over(partition_by=ExchangeRate.base, order_by=ExchangeRate.rate_date.desc())
-            .label("rn")
+            .label("rn"),
         )
         .where(ExchangeRate.provider_code == provider_code, ExchangeRate.quote == quote)
         .subquery()
@@ -67,11 +70,11 @@ def get_latest_rates(
     rows = db.execute(
         select(ranked).where(ranked.c.rn <= 2).order_by(ranked.c.base, ranked.c.rn)
     ).all()
-    
+
     by_base: dict[str, list] = {}
     for row in rows:
         by_base.setdefault(row.base, []).append(row)
-        
+
     rates: list[LatestRate] = []
     for base, items in by_base.items():
         latest = items[0]
@@ -89,11 +92,12 @@ def get_latest_rates(
                 change_percent=_percent_change(latest.rate, previous_rate),
             )
         )
-        
+
     return LatestRatesResponse(provider=provider_code, quote=quote, rates=rates)
 
+
 @router.get(
-    "/history", 
+    "/history",
     response_model=RateHistoryResponse,
     responses=error_responses(
         {
@@ -117,10 +121,10 @@ def get_rate_history(
     base, quote = base.upper(), quote.upper()
     end = end or date.today()
     start = start or end - timedelta(days=DEFAULT_HISTORY_DAYS)
-    
+
     if start > end:
         raise HTTPException(status_code=422, detail="'start' must be on or before 'end'")
-    
+
     rows = db.execute(
         select(ExchangeRate.rate_date, ExchangeRate.rate)
         .where(
@@ -131,13 +135,13 @@ def get_rate_history(
         )
         .order_by(ExchangeRate.rate_date)
     ).all()
-    
+
     if not rows:
         raise HTTPException(
             status_code=404,
             detail=f"No {base}/{quote} rates from {provider_code} between {start} and {end}",
         )
-        
+
     values = [row.rate for row in rows]
     first, last = values[0], values[-1]
     stats = HistoryStats(
@@ -147,7 +151,7 @@ def get_rate_history(
         change=last - first,
         change_percent=_percent_change(last, first),
     )
-    
+
     return RateHistoryResponse(
         provider=provider_code,
         base=base,
