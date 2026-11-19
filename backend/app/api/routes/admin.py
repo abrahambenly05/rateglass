@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
@@ -92,11 +92,9 @@ def list_sync_logs(
     responses=error_responses({409: "A sync is already running."}),
 )
 def start_sync(db: DbSession, _: AdminUser, background_tasks: BackgroundTasks) -> SyncStarted:
-    cutoff = datetime.now(timezone.utc) - SYNC_TIMEOUT
+    cutoff = datetime.now(UTC) - SYNC_TIMEOUT
     running = db.scalar(
-        select(SyncLog.id)
-        .where(SyncLog.status == "running", SyncLog.started_at >= cutoff)
-        .limit(1)
+        select(SyncLog.id).where(SyncLog.status == "running", SyncLog.started_at >= cutoff).limit(1)
     )
     if running is not None:
         raise HTTPException(
@@ -134,7 +132,7 @@ def list_currencies(db: DbSession, _: AdminUser) -> list[AdminCurrencyOut]:
 
 
 @router.patch(
-    "/currencies/{code}", 
+    "/currencies/{code}",
     response_model=AdminCurrencyOut,
     responses=error_responses(
         {404: "Currency not found.", 400: "The home currency cannot be hidden."}

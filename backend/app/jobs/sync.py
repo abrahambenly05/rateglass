@@ -1,7 +1,7 @@
 import argparse
 import logging
 from collections.abc import Sequence
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 QUOTE_CURRENCY = "IDR"
 CHUNK_SIZE = 1000
+
 
 def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]) -> int:
     """Insert rates, or update the rate if the same provider, pair and date already exist."""
@@ -42,6 +43,7 @@ def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]
         saved += len(values)
     return saved
 
+
 def sync_provider(
     db: Session,
     client: FrankfurterClient,
@@ -52,16 +54,16 @@ def sync_provider(
     log = SyncLog(provider_code=provider_code, status="running")
     db.add(log)
     db.commit()
-    
+
     bases = db.scalars(
         select(Currency.code)
         .where(Currency.is_active, Currency.code != QUOTE_CURRENCY)
         .order_by(Currency.code)
     ).all()
-    
+
     rows_saved = 0
     skipped: list[str] = []
-    
+
     try:
         for base in bases:
             try:
@@ -71,7 +73,9 @@ def sync_provider(
                 skipped.append(base)
                 continue
             if not records:
-                logger.warning("%s %s %s skipped: no data returned", provider_code, base, QUOTE_CURRENCY)
+                logger.warning(
+                    "%s %s %s skipped: no data returned", provider_code, base, QUOTE_CURRENCY
+                )
                 skipped.append(base)
                 continue
             rows_saved += _upsert_rates(db, provider_code, records)
@@ -90,11 +94,12 @@ def sync_provider(
         else:
             log.status = "success"
         log.message = f"Skipped: {', '.join(skipped)}" if skipped else None
-                
+
     log.rows_saved = rows_saved
-    log.finished_at = datetime.now(timezone.utc)
+    log.finished_at = datetime.now(UTC)
     db.commit()
     return log
+
 
 def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog]:
     logs: list[SyncLog] = []
@@ -103,7 +108,7 @@ def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog
         for provider_code in provider_codes:
             log = sync_provider(db, client, provider_code, start, end)
             logs.append(log)
-        
+
         # Check alerts against the newly saved rates. A failure here must not undo the sync.
         try:
             checked, triggered = check_alerts(db)
@@ -113,17 +118,23 @@ def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog
             logger.exception("Alert check failed")
     return logs
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync exchange rates from Frankfurter API.")
-    parser.add_argument("--from", dest="start", type=date.fromisoformat, help="Start date (YYYY-MM-DD)")
+    parser.add_argument(
+        "--from", dest="start", type=date.fromisoformat, help="Start date (YYYY-MM-DD)"
+    )
     parser.add_argument("--to", dest="end", type=date.fromisoformat, help="End date (YYYY-MM-DD)")
     args = parser.parse_args()
-    
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    
+
     for log in run_sync(args.start, args.end):
-        print(f"{log.provider_code}: {log.status}, {log.rows_saved} rows saved. {log.message or ''}")
-    
+        print(
+            f"{log.provider_code}: {log.status}, {log.rows_saved} rows saved. {log.message or ''}"
+        )
+
+
 if __name__ == "__main__":
     main()

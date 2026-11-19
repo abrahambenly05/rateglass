@@ -9,14 +9,15 @@ from app.models import Notification
 from app.schemas.notification import NotificationOut, ReadAllResult, UnreadCount
 
 router = APIRouter(
-    prefix="/notifications", 
+    prefix="/notifications",
     tags=["notifications"],
     responses=error_responses(NOT_AUTHENTICATED),
 )
 
+
 @router.get("", response_model=list[NotificationOut])
 def list_notifications(
-    current_user: CurrentUser, 
+    current_user: CurrentUser,
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[Notification]:
@@ -28,17 +29,19 @@ def list_notifications(
     )
     return list(db.scalars(stmt))
 
+
 @router.get("/unread-count", response_model=UnreadCount)
 def get_unread_count(current_user: CurrentUser, db: DbSession) -> UnreadCount:
-    count = db.scalar (
+    count = db.scalar(
         select(func.count())
         .select_from(Notification)
         .where(Notification.user_id == current_user.id, Notification.is_read.is_(False))
     )
     return UnreadCount(unread=count or 0)
 
+
 @router.post(
-    "/{notification_id}/read", 
+    "/{notification_id}/read",
     response_model=NotificationOut,
     responses=error_responses({404: "Notification not found."}),
 )
@@ -53,6 +56,7 @@ def mark_as_read(notification_id: int, current_user: CurrentUser, db: DbSession)
     db.commit()
     db.refresh(notification)
     return notification
+
 
 @router.post("/read-all", response_model=ReadAllResult)
 def mark_all_as_read(current_user: CurrentUser, db: DbSession) -> ReadAllResult:

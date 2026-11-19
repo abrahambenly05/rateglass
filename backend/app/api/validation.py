@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Currency
 
+
 def ensure_active_currencies(db: Session, *codes: str) -> None:
     active_codes = set(
         db.scalars(select(Currency.code).where(Currency.code.in_(codes), Currency.is_active))

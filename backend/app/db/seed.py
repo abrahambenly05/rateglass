@@ -33,6 +33,7 @@ CURRENCIES = [
     {"code": "DKK", "name": "Danish Krone", "symbol": "kr"},
 ]
 
+
 def seed() -> None:
     with SessionLocal() as db:
         db.execute(
@@ -42,10 +43,11 @@ def seed() -> None:
             insert(Currency).values(CURRENCIES).on_conflict_do_nothing(index_elements=["code"])
         )
         db.commit()
-        
+
         provider_count = db.scalar(select(func.count()).select_from(Provider))
         currency_count = db.scalar(select(func.count()).select_from(Currency))
         print(f"Seed completed: {provider_count} providers, {currency_count} currencies.")
-        
+
+
 if __name__ == "__main__":
     seed()

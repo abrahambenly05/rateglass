@@ -8,7 +8,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.models import User
 from app.schemas.auth import (
     AccountDelete,
-    LoginRequest,  
+    LoginRequest,
     PasswordChange,
     ProfileUpdate,
     RegisterRequest,
@@ -19,15 +19,17 @@ from app.services.notifications import add_notification
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+
 def _token_response(user: User) -> TokenResponse:
     return TokenResponse(
         access_token=create_access_token(user.id),
         user=UserOut.model_validate(user),
     )
-    
+
+
 @router.post(
-    "/register", 
-    response_model=TokenResponse, 
+    "/register",
+    response_model=TokenResponse,
     status_code=status.HTTP_201_CREATED,
     responses=error_responses({409: "Email is already registered."}),
 )
@@ -46,7 +48,7 @@ def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered.",
         ) from None
-        
+
     add_notification(
         db,
         user.id,
@@ -58,8 +60,9 @@ def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
     db.refresh(user)
     return _token_response(user)
 
+
 @router.post(
-    "/login", 
+    "/login",
     response_model=TokenResponse,
     responses=error_responses(
         {401: "Incorrect email or password.", 403: "This account is disabled."}
@@ -78,13 +81,15 @@ def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
             detail="This account is disabled.",
         )
     return _token_response(user)
-    
+
+
 @router.get("/me", response_model=UserOut, responses=error_responses(NOT_AUTHENTICATED))
 def read_me(current_user: CurrentUser) -> User:
     return current_user
 
+
 @router.patch(
-    "/me", 
+    "/me",
     response_model=UserOut,
     responses=error_responses({**NOT_AUTHENTICATED, 409: "Email is already registered."}),
 )
@@ -92,10 +97,10 @@ def update_me(payload: ProfileUpdate, current_user: CurrentUser, db: DbSession) 
     changes = payload.model_dump(exclude_none=True)
     if "email" in changes:
         changes["email"] = changes["email"].lower()
-        
+
     for field, value in changes.items():
         setattr(current_user, field, value)
-        
+
     try:
         db.commit()
     except IntegrityError:
@@ -107,8 +112,9 @@ def update_me(payload: ProfileUpdate, current_user: CurrentUser, db: DbSession) 
     db.refresh(current_user)
     return current_user
 
+
 @router.post(
-    "/me/password", 
+    "/me/password",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses({**NOT_AUTHENTICATED, 400: "Current password is incorrect."}),
 )
@@ -120,9 +126,10 @@ def change_password(payload: PasswordChange, current_user: CurrentUser, db: DbSe
         )
     current_user.password_hash = hash_password(payload.new_password)
     db.commit()
-    
+
+
 @router.delete(
-    "/me", 
+    "/me",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses({**NOT_AUTHENTICATED, 400: "Password is incorrect."}),
 )
