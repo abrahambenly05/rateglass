@@ -3,6 +3,7 @@ import { useState } from "react";
 import { convert, type RateMap } from "../../lib/convert";
 import { formatNumber } from "../../lib/format";
 import type { Currency } from "../../lib/types";
+import { Select } from "../ui/Select";
 
 const DEFAULT_TARGETS = ["USD", "EUR", "SGD", "JPY", "CNY"];
 
@@ -42,7 +43,7 @@ export function MultiConvert({ amount, from, rateMap, currencies }: MultiConvert
         <label htmlFor="add-currency" className="sr-only">
           Add currency
         </label>
-        <select
+        <Select
           id="add-currency"
           value=""
           onChange={(event) => {
@@ -51,7 +52,7 @@ export function MultiConvert({ amount, from, rateMap, currencies }: MultiConvert
               setTargets((previous) => [...previous, code]);
             }
           }}
-          className="h-11 rounded-xl border border-accent bg-surface px-3 text-sm font-semibold text-primary-dark outline-none focus:border-primary"
+          className="h-11 rounded-xl border border-accent bg-surface pl-3 text-sm font-semibold text-primary-dark outline-none focus:border-primary"
         >
           <option value="">+ Add currency</option>
           {addable.map((currency) => (
@@ -59,7 +60,7 @@ export function MultiConvert({ amount, from, rateMap, currencies }: MultiConvert
               {currency.code} · {currency.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {rows.length === 0 ? (
