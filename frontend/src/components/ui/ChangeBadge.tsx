@@ -1,7 +1,7 @@
 import { formatPercent } from "../../lib/format";
 
 type ChangeBadgeProps = {
-    value: number | null;
+  value: number | null;
 };
 
 export function ChangeBadge({ value }: ChangeBadgeProps) {
@@ -17,7 +17,9 @@ export function ChangeBadge({ value }: ChangeBadgeProps) {
   return (
     <span
       className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-        isUp ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+        isUp
+          ? "bg-green-100 text-green-800 dark:bg-up/15 dark:text-up"
+          : "bg-red-100 text-red-800 dark:bg-down/15 dark:text-down"
       }`}
     >
       {formatPercent(value)}

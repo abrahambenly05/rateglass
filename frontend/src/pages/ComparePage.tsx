@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { TOOLTIP_STYLE } from "../components/charts/tooltipStyle";
 import { CurrencySelect } from "../components/converter/CurrencySelect";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -293,6 +294,7 @@ export function ComparePage() {
                     <Tooltip
                       formatter={(value) => formatRate(Number(value))}
                       labelFormatter={(label) => formatDate(String(label))}
+                      {...TOOLTIP_STYLE}
                     />
                     <Legend />
                     <Line

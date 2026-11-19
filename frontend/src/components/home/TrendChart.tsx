@@ -12,7 +12,7 @@ const RANGES = [
   { label: "1M", days: 30 },
   { label: "3M", days: 90 },
   { label: "1Y", days: 365 },
-]
+];
 
 type TrendChartProps = {
   base?: string;
@@ -26,7 +26,7 @@ export function TrendChart({ base = "USD" }: TrendChartProps) {
   });
 
   const latest = data?.points.at(-1);
-  
+
   return (
     <section
       aria-labelledby="trend-heading"

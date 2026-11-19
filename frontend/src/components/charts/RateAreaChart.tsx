@@ -11,6 +11,7 @@ import {
 
 import { formatDate, formatNumber } from "../../lib/format";
 import type { HistoryPoint } from "../../lib/types";
+import { TOOLTIP_STYLE } from "./tooltipStyle";
 
 const DAY_MS = 86_400_000;
 const LONG_RANGE_DAYS = 180;
@@ -38,23 +39,25 @@ export function RateAreaChart({ points, label, heightClass = "h-64" }: RateAreaC
         <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
+              <stop offset="0%" style={{ stopColor: "var(--color-primary)" }} stopOpacity={0.25} />
+              <stop offset="100%" style={{ stopColor: "var(--color-primary)" }} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="#eeeaf9" vertical={false} />
+          <CartesianGrid stroke="var(--color-line)" vertical={false} />
           <XAxis
             dataKey="rate_date"
             tickFormatter={(value: string) => formatDate(value, tickFormat)}
-            tick={{ fill: "#5b5785", fontSize: 12 }}
+            tick={{ fill: "var(--color-muted)", fontSize: 12 }}
+            tickMargin={8}
             axisLine={false}
             tickLine={false}
             minTickGap={24}
           />
           <YAxis
             domain={["auto", "auto"]}
+            padding={{ top: 16, bottom: 8 }}
             tickFormatter={(value: number) => formatNumber(value)}
-            tick={{ fill: "#5b5785", fontSize: 12 }}
+            tick={{ fill: "var(--color-muted)", fontSize: 12 }}
             axisLine={false}
             tickLine={false}
             width={72}
@@ -62,12 +65,12 @@ export function RateAreaChart({ points, label, heightClass = "h-64" }: RateAreaC
           <Tooltip
             formatter={(value) => [formatNumber(Number(value)), label]}
             labelFormatter={(value) => formatDate(String(value))}
-            contentStyle={{ borderRadius: 12, borderColor: "#e7e2f7" }}
+            {...TOOLTIP_STYLE}
           />
           <Area
             type="monotone"
             dataKey="rate"
-            stroke="#7c3aed"
+            stroke="var(--color-primary)"
             strokeWidth={2.5}
             fill={`url(#${gradientId})`}
           />
