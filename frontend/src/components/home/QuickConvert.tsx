@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { formatDate, formatNumber, parseDecimal } from "../../lib/format";
 import type { LatestRate } from "../../lib/types";
+import { Select } from "../ui/Select";
 
 type QuickConvertProps = {
   rates: LatestRate[];
@@ -17,18 +18,18 @@ export function QuickConvert({ rates }: QuickConvertProps) {
   const result = parsed === null ? null : toIdr ? parsed * selected.rate : parsed / selected.rate;
 
   const currencySelect = (
-    <select
+    <Select
       aria-label="Foreign currency"
       value={selected.base}
       onChange={(event) => setCode(event.target.value)}
-      className="h-12 rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-primary"
+      className="h-12 rounded-xl border border-line bg-surface pl-3 font-semibold outline-none focus:border-primary"
     >
       {rates.map((rate) => (
         <option key={rate.base} value={rate.base}>
           {rate.base}
         </option>
       ))}
-    </select>
+    </Select>
   );
 
   const idrLabel = (

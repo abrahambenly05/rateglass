@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { ErrorState } from "../components/ui/ErrorState";
+import { Select } from "../components/ui/Select";
 import { Skeleton } from "../components/ui/Skeleton";
 import {
   useAdminCurrencies,
@@ -248,10 +249,10 @@ export function AdminPage() {
           </h2>
           <label className="flex items-center gap-2 text-sm text-muted">
             Provider
-            <select
+            <Select
               value={provider ?? ""}
               onChange={(event) => setProvider(event.target.value || null)}
-              className="h-10 rounded-lg border border-line bg-background px-3 text-ink outline-none focus:border-primary"
+              className="h-10 rounded-lg border border-line bg-background pl-3 text-ink outline-none focus:border-primary"
             >
               <option value="">All providers</option>
               {(overview?.providers ?? []).map((item) => (
@@ -259,7 +260,7 @@ export function AdminPage() {
                   {item.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
 
