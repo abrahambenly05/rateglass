@@ -101,14 +101,14 @@ export function AccountMenu({ className = "flex items-center gap-3" }: AccountMe
             >
               {getInitials(user.full_name)}
             </span>
-            <span className="hidden text-sm font-semibold sm:inline">{user.full_name}</span>
+            <span className="hidden text-sm font-semibold sm:inline xl:hidden">{user.full_name}</span>
           </>
         )}
       </NavLink>
       <button
         type="button"
         onClick={logout}
-        className="rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:bg-soft hover:text-ink"
+        className="rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap text-muted hover:bg-soft hover:text-ink"
       >
         Sign out
       </button>

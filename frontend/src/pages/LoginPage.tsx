@@ -91,7 +91,7 @@ export function LoginPage() {
           <h1 className="text-5xl leading-tight font-bold tracking-tight">
             Exchange rates, crystal clear.
           </h1>
-          <p className="text-lg text-soft">
+          <p className="text-lg text-white/80">
             Create a free account to save the pairs you follow and set rate alerts.
           </p>
         </div>

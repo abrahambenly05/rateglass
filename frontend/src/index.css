@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` utilities apply inside <html class="dark">, set by index.html and ThemeToggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
@@ -14,6 +17,23 @@
   --color-line: #e7e2f7;
   --color-up: #16a34a;
   --color-down: #dc2626;
+}
+
+/* Dark theme: the same tokens with darker values, so every utility follows. */
+.dark {
+  color-scheme: dark;
+
+  --color-primary: #7c3aed;
+  --color-primary-dark: #a78bfa;
+  --color-accent: #b8a6fb;
+  --color-soft: #2a2552;
+  --color-background: #0f0d1e;
+  --color-surface: #18152d;
+  --color-ink: #ece9ff;
+  --color-muted: #a7a2cf;
+  --color-line: #2e2a52;
+  --color-up: #4ade80;
+  --color-down: #f87171;
 }
 
 body {

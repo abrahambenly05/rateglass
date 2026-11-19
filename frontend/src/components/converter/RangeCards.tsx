@@ -35,14 +35,14 @@ export function RangeCards({ base, provider }: RangeCardsProps) {
       label: `Highest ${data.base}/IDR in 12 months`,
       point: highest,
       tone: "text-up",
-      badge: "bg-green-100 text-green-700",
+      badge: "bg-up/10 text-up",
       icon: "M12 19V5M5 12l7-7 7 7",
     },
     {
       label: `Lowest ${data.base}/IDR in 12 months`,
       point: lowest,
       tone: "text-down",
-      badge: "bg-red-100 text-red-700",
+      badge: "bg-down/10 text-down",
       icon: "M12 5v14M5 12l7 7 7-7",
     },
   ];
