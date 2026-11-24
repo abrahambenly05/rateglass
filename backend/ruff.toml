@@ -11,3 +11,5 @@ ignore = ["B008"]
 
 [lint.isort]
 known-first-party = ["app"]
+# The local alembic/ folder holds migrations; the alembic import is the library.
+known-third-party = ["alembic"]
