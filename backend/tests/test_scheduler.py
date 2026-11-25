@@ -12,6 +12,13 @@ from app.models import SyncLog
 JAKARTA = ZoneInfo("Asia/Jakarta")
 
 
+@pytest.fixture(autouse=True)
+def default_schedule(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the default schedule, even if .env sets another SYNC_CRON."""
+    monkeypatch.setattr(settings, "sync_cron", "30 12,23 * * mon-fri")
+    monkeypatch.setattr(settings, "sync_timezone", "Asia/Jakarta")
+
+
 @pytest.fixture
 def fake_run_sync(
     monkeypatch: pytest.MonkeyPatch, session_factory: sessionmaker[Session]
