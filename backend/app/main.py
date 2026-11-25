@@ -1,3 +1,7 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -7,11 +11,30 @@ from app.api.deps import DbSession
 from app.api.responses import error_responses
 from app.api.routes import admin, alerts, auth, currencies, favorites, notifications, rates
 from app.core.config import settings
+from app.jobs.scheduler import create_scheduler
+
+# Show the app's own INFO logs (sync results, scheduler) next to Uvicorn logs.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    scheduler = create_scheduler() if settings.scheduler_enabled else None
+    if scheduler is not None:
+        scheduler.start()
+        logger.info("Rate sync scheduled: %s (%s)", settings.sync_cron, settings.sync_timezone)
+    yield
+    if scheduler is not None:
+        scheduler.shutdown(wait=False)
+
 
 app = FastAPI(
     title="RateGlass API",
     description="Exchange rates, crystal clear.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

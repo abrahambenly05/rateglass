@@ -1,4 +1,3 @@
-from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
@@ -7,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import AdminUser, DbSession
 from app.api.responses import ADMIN_ONLY, error_responses
-from app.jobs.sync import QUOTE_CURRENCY, run_sync
+from app.jobs.sync import QUOTE_CURRENCY, is_sync_running, run_sync
 from app.models import Alert, Currency, ExchangeRate, Provider, SyncLog, User
 from app.schemas.admin import (
     AdminCurrencyOut,
@@ -19,9 +18,6 @@ from app.schemas.admin import (
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"], responses=error_responses(ADMIN_ONLY))
-
-# A "running" log older than this is treated as a crashed sync, not a running one.
-SYNC_TIMEOUT = timedelta(minutes=15)
 
 
 def _count(db: Session, stmt) -> int:
@@ -92,11 +88,7 @@ def list_sync_logs(
     responses=error_responses({409: "A sync is already running."}),
 )
 def start_sync(db: DbSession, _: AdminUser, background_tasks: BackgroundTasks) -> SyncStarted:
-    cutoff = datetime.now(UTC) - SYNC_TIMEOUT
-    running = db.scalar(
-        select(SyncLog.id).where(SyncLog.status == "running", SyncLog.started_at >= cutoff).limit(1)
-    )
-    if running is not None:
+    if is_sync_running(db):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A sync is already running.",
