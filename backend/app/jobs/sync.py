@@ -1,7 +1,7 @@
 import argparse
 import logging
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -17,6 +17,17 @@ logger = logging.getLogger(__name__)
 
 QUOTE_CURRENCY = "IDR"
 CHUNK_SIZE = 1000
+# A "running" log older than this is treated as a crashed sync, not a running one.
+SYNC_TIMEOUT = timedelta(minutes=15)
+
+
+def is_sync_running(db: Session) -> bool:
+    """True if another sync started recently and has not finished yet."""
+    cutoff = datetime.now(UTC) - SYNC_TIMEOUT
+    running = db.scalar(
+        select(SyncLog.id).where(SyncLog.status == "running", SyncLog.started_at >= cutoff).limit(1)
+    )
+    return running is not None
 
 
 def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]) -> int:

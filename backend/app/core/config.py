@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     frankfurter_base_url: str = "https://api.frankfurter.dev"
     frontend_origin: str = "http://localhost:5173"
 
+    # Daily rate sync. Off by default so tests and one-off scripts never call the external API.
+    scheduler_enabled: bool = False
+    # Crontab format (minute hour day month day-of-week), read in the timezone below.
+    sync_cron: str = "30 12,23 * * mon-fri"
+    sync_timezone: str = "Asia/Jakarta"
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         extra="ignore",

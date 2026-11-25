@@ -24,6 +24,9 @@ from app.models import Currency, Provider, User
 TEST_DB_NAME = "rateglass_test"
 DEFAULT_PASSWORD = "password123"
 
+# Tests must never call the external rate API, even if .env turns the scheduler on.
+settings.scheduler_enabled = False
+
 
 def _test_database_url() -> str:
     url = os.getenv("TEST_DATABASE_URL")
