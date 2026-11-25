@@ -1,5 +1,7 @@
 # RateGlass
 
+[![CI](https://github.com/abrahambenly05/rateglass/actions/workflows/ci.yml/badge.svg)](https://github.com/abrahambenly05/rateglass/actions/workflows/ci.yml)
+
 **Exchange rates, crystal clear.**
 
 RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily reference rates from the European Central Bank (ECB) and Bank Indonesia (BI), stores their history, and presents them through a clean web dashboard with a converter, historical charts, a currency list, and personal features such as favorites and rate alerts.
@@ -21,15 +23,18 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 - **Two sources**: switch between Bank Indonesia and ECB reference rates on every page
 - **Accounts**: register and sign in with email and password
 - **Favorites**: save the currency pairs you follow and see them on your dashboard
+- **Provider comparison**: ECB vs Bank Indonesia rates side by side, with a chart and a table
 - **Rate alerts**: get notified when a rate goes above or below your target, checked after every sync
 - **Notifications**: in-app notifications with an unread badge in the navigation bar
 - **Profile and settings**: update your name and email, choose a default rate source, change your password, or delete your account
+- **Admin panel**: overview, sync logs, manual sync, and currency management
+- **Scheduled sync**: rates and alerts are updated automatically twice every weekday
+- **Dark mode**: follows the system setting and remembers your choice
+- **About and FAQ**: where the data comes from, how the sync works, and answers to common questions
 
 ### Planned
 
-- **Provider comparison**: ECB vs Bank Indonesia rates side by side
-- **Admin panel**: sync logs, manual sync, and currency management
-- **Scheduled sync**, **CSV export**, and **dark mode**
+- **CSV export**
 
 ---
 
@@ -38,24 +43,28 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 | Layer | Technology |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Axios, Recharts |
-| Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic, httpx |
+| Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic, httpx, APScheduler |
 | Database | PostgreSQL 16 |
 | Auth | JWT (PyJWT), bcrypt |
 | Data source | [Frankfurter API](https://frankfurter.dev) (ECB and Bank Indonesia reference rates) |
-| Testing (planned) | Pytest, Vitest |
-| DevOps | Docker, Docker Compose, GitHub Actions (planned) |
+| Testing | Pytest, Vitest, React Testing Library |
+| Code quality | Ruff (backend), ESLint and Prettier (frontend) |
+| DevOps | Docker, Docker Compose, GitHub Actions |
 
 ---
 
 ## Architecture
 
 ```
+Scheduler (APScheduler)
+        │
+        ▼
 Frankfurter API ──► Sync job ──► PostgreSQL ──► FastAPI ──► React dashboard
                        │                        (REST API)
                        └──► Alert checker ──► Notifications
 ```
 
-The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. For now the sync job is run manually; a daily schedule is planned for Phase 4.
+The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. The sync runs on a schedule inside the API process, can be started by an admin from the admin panel, or can be run by hand from the command line. Only one sync runs at a time.
 
 ---
 
@@ -63,13 +72,15 @@ The frontend never calls the external API directly. A backend job fetches the ra
 
 ```
 rateglass/
+├── .github/workflows/        # CI: lint, tests, and build on every push
 ├── backend/
 │   ├── alembic/              # database migrations
+│   ├── tests/                # Pytest API and scheduler tests
 │   └── app/
 │       ├── api/routes/       # API endpoints
 │       ├── core/             # configuration and security
 │       ├── db/               # database connection and seed data
-│       ├── jobs/             # rate sync and alert checker
+│       ├── jobs/             # rate sync, alert checker, and scheduler
 │       ├── models/           # SQLAlchemy models
 │       ├── schemas/          # Pydantic schemas
 │       └── services/         # external API clients and notifications
@@ -79,7 +90,8 @@ rateglass/
 │       ├── context/          # authentication state
 │       ├── hooks/            # TanStack Query hooks
 │       ├── lib/              # API client, types, and helpers
-│       └── pages/            # route pages
+│       ├── pages/            # route pages
+│       └── test/             # Vitest setup (tests live next to their files)
 ├── docker-compose.yml
 └── .env.example
 ```
@@ -91,7 +103,7 @@ rateglass/
 ### Prerequisites
 
 - Python 3.12
-- Node.js (LTS)
+- Node.js 24
 - Docker Desktop
 - Git
 
@@ -127,6 +139,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
+# For tests and linting, install requirements-dev.txt instead
 python -m alembic upgrade head
 python -m app.db.seed
 ```
@@ -152,6 +165,8 @@ python -m uvicorn app.main:app --reload
 
 The API docs are available at `http://localhost:8000/docs`.
 
+To keep the rates up to date automatically, set `SCHEDULER_ENABLED=true` in `.env` (see [Scheduled Sync](#scheduled-sync)). Run the API with a single worker so that only one scheduler is active.
+
 ### 7. Run the frontend
 
 In a new terminal:
@@ -163,6 +178,55 @@ npm run dev
 ```
 
 The dashboard is available at `http://localhost:5173`. The frontend uses `http://localhost:8000` as the API URL by default; set `VITE_API_URL` to change it.
+
+---
+
+## Scheduled Sync
+
+When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate alerts on the schedule below.
+
+| Variable | Default | Description |
+|---|---|---|
+| `SCHEDULER_ENABLED` | `false` | Turns the scheduler on |
+| `SYNC_CRON` | `30 12,23 * * mon-fri` | When to sync, in crontab format (minute, hour, day, month, day of week) |
+| `SYNC_TIMEZONE` | `Asia/Jakarta` | Time zone used to read `SYNC_CRON` |
+
+The default runs at 12:30 and 23:30 WIB on weekdays: after Bank Indonesia publishes its rates in the morning, and after the ECB publishes in the afternoon, Central European Time. Neither source publishes on weekends. If the server is asleep at sync time, the sync runs once when it wakes up, within one hour.
+
+---
+
+## Running Tests
+
+### Backend
+
+The backend tests use a separate database, `rateglass_test`, and never touch the development data. Create it once:
+
+```bash
+docker compose exec db createdb -U rateglass rateglass_test
+```
+
+Then, from the `backend` folder with `requirements-dev.txt` installed:
+
+```bash
+ruff check .
+ruff format --check .
+pytest
+```
+
+The tests do not call the Frankfurter API, and the scheduler is always off while they run.
+
+### Frontend
+
+From the `frontend` folder:
+
+```bash
+npm test
+npm run build
+```
+
+### Continuous Integration
+
+GitHub Actions runs the same checks on every push and pull request: Ruff and Pytest (with a PostgreSQL service) for the backend, and Vitest and the production build for the frontend.
 
 ---
 
@@ -209,6 +273,18 @@ The dashboard is available at `http://localhost:5173`. The frontend uses `http:/
 
 Endpoints under `/auth/me`, `/favorites`, `/alerts`, and `/notifications` require an `Authorization: Bearer <token>` header.
 
+### Admin
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/admin/overview` | Last sync, provider status, and totals |
+| GET | `/admin/sync-logs?provider=&limit=` | Recent sync logs |
+| POST | `/admin/sync` | Start a sync in the background (409 if one is already running) |
+| GET | `/admin/currencies` | Every currency, with the sources that publish it |
+| PATCH | `/admin/currencies/{code}` | Show or hide a currency |
+
+Admin endpoints require a token from an admin account.
+
 ---
 
 ## Roadmap
@@ -217,13 +293,21 @@ Endpoints under `/auth/me`, `/favorites`, `/alerts`, and `/notifications` requir
 - [x] **Phase 1: Foundation & Data Pipeline**: database models, Frankfurter client, sync job, historical backfill, rates endpoints
 - [x] **Phase 2: Public Dashboard**: Home, Converter, Rate Detail, Currencies, 404
 - [x] **Phase 3: User Features**: authentication, favorites, rate alerts, notifications, profile and settings
-- [ ] **Phase 4: Polish, Testing & Deployment**: provider comparison, admin panel, about and FAQ, scheduled sync, tests, CI, deployment
+- [ ] **Phase 4: Polish, Testing & Deployment**
+  - [x] Provider comparison and admin panel
+  - [x] Responsive layout, decimal input, and dark mode
+  - [x] API error documentation
+  - [x] Backend tests (Pytest) and frontend tests (Vitest)
+  - [x] Linting with Ruff and CI with GitHub Actions
+  - [x] Scheduled sync
+  - [x] About and FAQ
+  - [ ] Deployment
 
 ---
 
 ## Data Source
 
-Exchange rates are provided by the [Frankfurter API](https://frankfurter.dev), which serves reference rates published by the European Central Bank and Bank Indonesia. Rates are updated once per working day; weekends and holidays show the last published rate. Bank Indonesia history is available from 2024. Not every currency is published by both sources: Bank Indonesia does not publish INR, and the ECB does not publish SAR.
+Exchange rates are provided by the [Frankfurter API](https://frankfurter.dev), which serves reference rates published by the European Central Bank and Bank Indonesia. Each source publishes once per working day; weekends and holidays show the last published rate. Bank Indonesia history is available from 2024. Not every currency is published by both sources: Bank Indonesia does not publish INR, and the ECB does not publish SAR.
 
 ---
 
