@@ -15,9 +15,6 @@ import { getErrorMessage } from "../lib/errors";
 import { formatDateTime, formatNumber } from "../lib/format";
 import type { SyncLog, SyncStatus } from "../lib/types";
 
-// After "Run sync now", keep polling this long so the first log row is picked up.
-const SYNC_WATCH_MS = 15000;
-
 const STATUS_LABELS: Record<SyncStatus, string> = {
   running: "Running",
   success: "Success",
@@ -170,16 +167,18 @@ export function AdminPage() {
 
   async function handleStartSync() {
     setSyncError(null);
+    // The server answers when the sync is done; poll the logs meanwhile to show progress.
+    setIsWatching(true);
     try {
       await startSync.mutateAsync();
-      setIsWatching(true);
-      window.setTimeout(() => setIsWatching(false), SYNC_WATCH_MS);
     } catch (error) {
       setSyncError(getErrorMessage(error));
+    } finally {
+      setIsWatching(false);
     }
   }
 
-  const isStarting = startSync.isPending || isWatching;
+  const isSyncing = startSync.isPending;
 
   return (
     <div className="flex flex-col gap-8">
@@ -190,11 +189,11 @@ export function AdminPage() {
         </div>
         <button
           type="button"
-          disabled={isStarting}
+          disabled={isSyncing}
           onClick={() => void handleStartSync()}
           className="rounded-xl bg-primary px-5 py-3 font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-60"
         >
-          {isStarting ? "Syncing..." : "Run sync now"}
+          {isSyncing ? "Syncing..." : "Run sync now"}
         </button>
       </div>
 
