@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -84,19 +84,19 @@ def list_sync_logs(
 @router.post(
     "/sync",
     response_model=SyncStarted,
-    status_code=status.HTTP_202_ACCEPTED,
     responses=error_responses({409: "A sync is already running."}),
 )
-def start_sync(db: DbSession, _: AdminUser, background_tasks: BackgroundTasks) -> SyncStarted:
+def start_sync(db: DbSession, _: AdminUser) -> SyncStarted:
     if is_sync_running(db):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A sync is already running.",
         )
 
-    # The sync calls the external API for every currency, so it runs after the response.
-    background_tasks.add_task(run_sync)
-    return SyncStarted(detail="Sync started.")
+    # Serverless hosts may stop work that runs after the response is sent,
+    # so the sync finishes before the request returns. Results are in the sync logs.
+    run_sync()
+    return SyncStarted(detail="Sync finished.")
 
 
 @router.get("/currencies", response_model=list[AdminCurrencyOut])

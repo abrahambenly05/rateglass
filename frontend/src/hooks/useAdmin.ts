@@ -13,6 +13,9 @@ const CURRENCIES_KEY = [...ADMIN_KEY, "currencies"];
 const SYNC_POLL_MS = 3000;
 // Same as the backend: a "running" log older than this is a crashed sync.
 const SYNC_TIMEOUT_MS = 15 * 60 * 1000;
+// The server answers only after the sync finishes, which can take longer than the
+// default 10 s request timeout.
+const SYNC_REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
 
 function isActiveSync(log: SyncLog): boolean {
   return log.status === "running" && Date.now() - Date.parse(log.started_at) < SYNC_TIMEOUT_MS;
@@ -35,7 +38,7 @@ export function useAdminOverview() {
 
 /**
  * Sync logs, newest first. Polls while a sync is running, and while `watch` is true
- * (right after a sync was started, before its first log row exists).
+ * (while the "Run sync now" request is waiting for the sync to finish).
  */
 export function useSyncLogs(provider: string | null, watch: boolean) {
   const isAdmin = useIsAdmin();
@@ -82,7 +85,12 @@ export function useStartSync() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async () => (await api.post<SyncStarted>("/admin/sync")).data,
+    mutationFn: async () =>
+      (
+        await api.post<SyncStarted>("/admin/sync", null, {
+          timeout: SYNC_REQUEST_TIMEOUT_MS,
+        })
+      ).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SYNC_LOGS_KEY }),
   });
 }

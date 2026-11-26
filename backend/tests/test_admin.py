@@ -1,6 +1,8 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.routes import admin as admin_routes
 from app.models import Currency
 
 
@@ -58,3 +60,37 @@ def test_admin_unknown_currency_returns_404(
     )
 
     assert response.status_code == 404
+
+
+def test_admin_sync_runs_before_responding(
+    client: TestClient, admin_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[bool] = []
+    monkeypatch.setattr(admin_routes, "is_sync_running", lambda db: False)
+    monkeypatch.setattr(admin_routes, "run_sync", lambda: calls.append(True))
+
+    response = client.post("/admin/sync", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.json()["detail"] == "Sync finished."
+    assert calls == [True]
+
+
+def test_admin_sync_rejects_while_running(
+    client: TestClient, admin_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[bool] = []
+    monkeypatch.setattr(admin_routes, "is_sync_running", lambda db: True)
+    monkeypatch.setattr(admin_routes, "run_sync", lambda: calls.append(True))
+
+    response = client.post("/admin/sync", headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "A sync is already running."
+    assert calls == []
+
+
+def test_admin_sync_rejects_regular_user(client: TestClient, user_headers: dict[str, str]) -> None:
+    response = client.post("/admin/sync", headers=user_headers)
+
+    assert response.status_code == 403
