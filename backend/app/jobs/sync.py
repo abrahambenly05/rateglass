@@ -11,7 +11,12 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.jobs.alerts import check_alerts
 from app.models import Currency, ExchangeRate, Provider, SyncLog
-from app.services.frankfurter import FrankfurterClient, FrankfurterError, RateRecord
+from app.services.frankfurter import (
+    FrankfurterClient,
+    FrankfurterError,
+    FrankfurterUnsupportedError,
+    RateRecord,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +60,15 @@ def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]
     return saved
 
 
+def _sync_message(skipped: list[str], unpublished: list[str]) -> str | None:
+    parts = []
+    if skipped:
+        parts.append(f"Skipped: {', '.join(skipped)}")
+    if unpublished:
+        parts.append(f"Not published: {', '.join(unpublished)}")
+    return ". ".join(parts) or None
+
+
 def sync_provider(
     db: Session,
     client: FrankfurterClient,
@@ -74,11 +88,17 @@ def sync_provider(
 
     rows_saved = 0
     skipped: list[str] = []
+    # Currencies this provider never publishes (e.g. BI and INR). Expected, so not a failure.
+    unpublished: list[str] = []
 
     try:
         for base in bases:
             try:
                 records = client.fetch_rates(provider_code, base, [QUOTE_CURRENCY], start, end)
+            except FrankfurterUnsupportedError:
+                logger.info("%s does not publish %s, skipped", provider_code, base)
+                unpublished.append(base)
+                continue
             except FrankfurterError as exc:
                 logger.warning("%s %s %s skipped: %s", provider_code, base, QUOTE_CURRENCY, exc)
                 skipped.append(base)
@@ -98,13 +118,14 @@ def sync_provider(
         log.message = f"Database error: {exc.__class__.__name__}"
         rows_saved = 0
     else:
-        if skipped and len(skipped) == len(bases):
+        published = len(bases) - len(unpublished)
+        if skipped and len(skipped) == published:
             log.status = "failed"
         elif skipped:
             log.status = "partial"
         else:
             log.status = "success"
-        log.message = f"Skipped: {', '.join(skipped)}" if skipped else None
+        log.message = _sync_message(skipped, unpublished)
 
     log.rows_saved = rows_saved
     log.finished_at = datetime.now(UTC)
