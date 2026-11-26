@@ -1,0 +1,44 @@
+name: Sync rates
+
+on:
+  schedule:
+    # 12:30 and 23:30 WIB (UTC+7) on weekdays. GitHub cron uses UTC.
+    - cron: "30 5,16 * * 1-5"
+  workflow_dispatch:
+
+# Never run two syncs at the same time; a new one waits for the running one.
+concurrency:
+  group: sync-rates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Sync exchange rates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Required by the settings, but the sync job never creates tokens.
+      SECRET_KEY: not-used-by-the-sync-job
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.12
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync rates and check alerts
+        run: python -m app.jobs.sync
