@@ -16,6 +16,10 @@ class FrankfurterError(Exception):
     """Raised when the Frankfurter API cannot return usable data."""
 
 
+class FrankfurterUnsupportedError(FrankfurterError):
+    """Raised when a provider does not publish a currency at all, e.g. BI and INR."""
+
+
 @dataclass(frozen=True)
 class RateRecord:
     rate_date: date
@@ -30,10 +34,13 @@ class FrankfurterClient:
         base_url: str | None = None,
         timeout: float = 10.0,
         retries: int = 1,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
+        # transport lets tests answer requests without calling the real API.
         self._client = httpx.Client(
             base_url=base_url or settings.frankfurter_base_url,
             timeout=timeout,
+            transport=transport,
         )
         self._retries = retries
 
@@ -90,6 +97,8 @@ class FrankfurterClient:
 
             if response.status_code != 200:
                 detail = self._error_message(response)
+                if response.status_code == 422 and "doesn't quote" in detail:
+                    raise FrankfurterUnsupportedError(detail)
                 raise FrankfurterError(f"Frankfurter API returned {response.status_code}: {detail}")
 
             return response.json(parse_float=Decimal)
