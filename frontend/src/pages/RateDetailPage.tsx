@@ -10,6 +10,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
 import { useLatestRates, useRateHistory } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
+import { downloadCsv, historyCsvFilename, historyToCsv } from "../lib/csv";
 import { daysAgo, formatDate, formatNumber, formatPercent } from "../lib/format";
 
 const PROVIDERS = [
@@ -53,6 +54,15 @@ export function RateDetailPage() {
   const latest = latestQuery.data?.rates.find((rate) => rate.base === code);
   const providerName = PROVIDERS.find((item) => item.code === provider)?.name;
   const stats = historyQuery.data?.stats;
+
+  // While a new range loads, the previous range's data is still shown; don't export it.
+  const canExport = !historyQuery.isPlaceholderData && (historyQuery.data?.points.length ?? 0) > 0;
+
+  function exportHistory() {
+    const history = historyQuery.data;
+    if (!history) return;
+    downloadCsv(historyCsvFilename(history), historyToCsv(history));
+  }
 
   if (currenciesQuery.isPending || latestQuery.isPending) {
     return <Skeleton className="h-96 w-full rounded-3xl" />;
@@ -169,26 +179,37 @@ export function RateDetailPage() {
                 </div>
               </div>
 
-              <div
-                role="group"
-                aria-label="Time range"
-                className="flex flex-wrap gap-1 rounded-xl bg-soft p-1"
-              >
-                {RANGES.map((option) => (
-                  <button
-                    key={option.label}
-                    type="button"
-                    aria-pressed={option.label === range.label}
-                    onClick={() => setRange(option)}
-                    className={`h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
-                      option.label === range.label
-                        ? "bg-primary text-white"
-                        : "text-muted hover:text-ink"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Time range"
+                  className="flex flex-wrap gap-1 rounded-xl bg-soft p-1"
+                >
+                  {RANGES.map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      aria-pressed={option.label === range.label}
+                      onClick={() => setRange(option)}
+                      className={`h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+                        option.label === range.label
+                          ? "bg-primary text-white"
+                          : "text-muted hover:text-ink"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={!canExport}
+                  onClick={exportHistory}
+                  aria-label={`Export ${code}/IDR ${range.label} history as CSV`}
+                  className="h-11 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-primary-dark transition-colors hover:bg-soft disabled:opacity-50"
+                >
+                  Export CSV
+                </button>
               </div>
             </div>
 
