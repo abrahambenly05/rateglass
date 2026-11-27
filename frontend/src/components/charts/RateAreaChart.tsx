@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { getMonthTicks } from "../../lib/chartTicks";
 import { formatDate, formatNumber } from "../../lib/format";
 import type { HistoryPoint } from "../../lib/types";
 import { TOOLTIP_STYLE } from "./tooltipStyle";
@@ -28,10 +29,17 @@ export function RateAreaChart({ points, label, heightClass = "h-64" }: RateAreaC
   const first = points[0]?.rate_date;
   const last = points.at(-1)?.rate_date;
   const spanDays = first && last ? (Date.parse(last) - Date.parse(first)) / DAY_MS : 0;
-  const tickFormat: Intl.DateTimeFormatOptions =
-    spanDays > LONG_RANGE_DAYS
-      ? { month: "short", year: "2-digit" }
-      : { day: "numeric", month: "short" };
+  const isLongRange = spanDays > LONG_RANGE_DAYS;
+  const tickFormat: Intl.DateTimeFormatOptions = isLongRange
+    ? { month: "short", year: "2-digit" }
+    : { day: "numeric", month: "short" };
+
+  // Long ranges are labelled by month, so give each month exactly one tick.
+  // Short ranges keep the ticks Recharts picks.
+  const ticks = useMemo(
+    () => (isLongRange ? getMonthTicks(points.map((point) => point.rate_date)) : undefined),
+    [isLongRange, points],
+  );
 
   return (
     <div className={`${heightClass} w-full`}>
@@ -46,6 +54,7 @@ export function RateAreaChart({ points, label, heightClass = "h-64" }: RateAreaC
           <CartesianGrid stroke="var(--color-line)" vertical={false} />
           <XAxis
             dataKey="rate_date"
+            ticks={ticks}
             tickFormatter={(value: string) => formatDate(value, tickFormat)}
             tick={{ fill: "var(--color-muted)", fontSize: 12 }}
             tickMargin={8}

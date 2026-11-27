@@ -17,6 +17,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
 import { useLatestRates, useRateHistory } from "../hooks/useRates";
+import { getMonthTicks } from "../lib/chartTicks";
 import { HOME_CURRENCY } from "../lib/convert";
 import { formatDate, formatNumber } from "../lib/format";
 import type { LatestRate } from "../lib/types";
@@ -159,18 +160,10 @@ export function ComparePage() {
 
   // One axis tick per month, on the first date that has data. The first month is
   // skipped: it only starts partway through and its label would sit on the Y axis.
-  const monthTicks = useMemo(() => {
-    const firstMonth = chartData[0]?.date.slice(0, 7);
-    const seen = new Set<string>();
-    return chartData
-      .map((point) => point.date)
-      .filter((date) => {
-        const month = date.slice(0, 7);
-        if (month === firstMonth || seen.has(month)) return false;
-        seen.add(month);
-        return true;
-      });
-  }, [chartData]);
+  const monthTicks = useMemo(
+    () => getMonthTicks(chartData.map((point) => point.date)),
+    [chartData],
+  );
 
   const ecbRate = ecbByCode.get(base);
   const biRate = biByCode.get(base);
