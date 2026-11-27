@@ -55,14 +55,23 @@ describe("toDecimalInput", () => {
 });
 
 describe("formatNumber", () => {
-  it("uses Indonesian separators with up to 2 decimals for larger values", () => {
-    expect(formatNumber(16250.5)).toBe("16.250,5");
+  it("uses Indonesian separators with two decimals for larger values", () => {
+    expect(formatNumber(16250.5)).toBe("16.250,50");
     expect(formatNumber(13.5912)).toBe("13,59");
   });
 
   it("keeps up to 4 decimals for values below 10", () => {
     expect(formatNumber(0.0055)).toBe("0,0055");
     expect(formatNumber(1.16444)).toBe("1,1644");
+  });
+
+  it("shows two decimals for values that are not whole numbers", () => {
+    expect(formatNumber(13.8)).toBe("13,80");
+    expect(formatNumber(20181.2)).toBe("20.181,20");
+  });
+
+  it("drops the decimals of whole numbers", () => {
+    expect(formatNumber(18390)).toBe("18.390");
   });
 });
 
