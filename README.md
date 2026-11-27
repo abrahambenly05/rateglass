@@ -6,9 +6,18 @@
 
 RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily reference rates from the European Central Bank (ECB) and Bank Indonesia (BI), stores their history, and presents them through a clean web dashboard with a converter, historical charts, a currency list, and personal features such as favorites and rate alerts.
 
-> **Status:** 🚧 In development (Phase 4: Polish, Testing & Deployment)
+> **Status:** ✅ Live at [rateglass.vercel.app](https://rateglass.vercel.app) (Phase 4: Polish, Testing & Deployment complete)
 
 > **Note:** RateGlass shows **reference rates** for information only. They are not the rates offered by banks or money changers, and the app never handles payments or transactions.
+
+---
+
+## Live Demo
+
+- **Dashboard:** [rateglass.vercel.app](https://rateglass.vercel.app)
+- **API docs:** [rateglass-api.vercel.app/docs](https://rateglass-api.vercel.app/docs)
+
+The demo uses public reference rates only. After a period without visitors, the first request may take a few seconds while the backend starts.
 
 ---
 
@@ -50,13 +59,14 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 | Testing | Pytest, Vitest, React Testing Library |
 | Code quality | Ruff (backend), ESLint and Prettier (frontend) |
 | DevOps | Docker, Docker Compose, GitHub Actions |
+| Hosting | Vercel (frontend and backend), Neon (PostgreSQL) |
 
 ---
 
 ## Architecture
 
 ```
-Scheduler (APScheduler)
+Scheduler (GitHub Actions in production, APScheduler locally)
         │
         ▼
 Frankfurter API ──► Sync job ──► PostgreSQL ──► FastAPI ──► React dashboard
@@ -64,7 +74,7 @@ Frankfurter API ──► Sync job ──► PostgreSQL ──► FastAPI ──
                        └──► Alert checker ──► Notifications
 ```
 
-The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. The sync runs on a schedule inside the API process, can be started by an admin from the admin panel, or can be run by hand from the command line. Only one sync runs at a time.
+The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. The sync runs on a schedule (GitHub Actions in production, or inside the API process when running locally), can be started by an admin from the admin panel, or can be run by hand from the command line. Only one sync runs at a time.
 
 ---
 
@@ -72,7 +82,7 @@ The frontend never calls the external API directly. A backend job fetches the ra
 
 ```
 rateglass/
-├── .github/workflows/        # CI: lint, tests, and build on every push
+├── .github/workflows/        # CI on every push, and the scheduled rate sync
 ├── backend/
 │   ├── alembic/              # database migrations
 │   ├── tests/                # Pytest API and scheduler tests
@@ -85,6 +95,7 @@ rateglass/
 │       ├── schemas/          # Pydantic schemas
 │       └── services/         # external API clients and notifications
 ├── frontend/
+│   ├── vercel.json           # sends every route to index.html on Vercel
 │   └── src/
 │       ├── components/       # layout, UI, and page components
 │       ├── context/          # authentication state
@@ -179,11 +190,21 @@ npm run dev
 
 The dashboard is available at `http://localhost:5173`. The frontend uses `http://localhost:8000` as the API URL by default; set `VITE_API_URL` to change it.
 
+### 8. Make yourself an admin (optional)
+
+Register an account in the dashboard, then mark it as an admin in the database:
+
+```bash
+docker compose exec db psql -U rateglass -d rateglass -c "UPDATE users SET is_admin = true WHERE email = 'you@example.com';"
+```
+
+Sign out and sign in again to see the admin panel.
+
 ---
 
 ## Scheduled Sync
 
-When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate alerts on the schedule below.
+When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate alerts on the schedule below. This is meant for running the API on your own machine or on a server that stays on. In production, GitHub Actions runs the same schedule instead (see [Deployment](#deployment)).
 
 | Variable | Default | Description |
 |---|---|---|
@@ -192,6 +213,57 @@ When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate
 | `SYNC_TIMEZONE` | `Asia/Jakarta` | Time zone used to read `SYNC_CRON` |
 
 The default runs at 12:30 and 23:30 WIB on weekdays: after Bank Indonesia publishes its rates in the morning, and after the ECB publishes in the afternoon, Central European Time. Neither source publishes on weekends. If the server is asleep at sync time, the sync runs once when it wakes up, within one hour.
+
+---
+
+## Deployment
+
+| Part | Platform | Settings |
+|---|---|---|
+| Frontend | Vercel | Root directory `frontend`, Vite preset |
+| Backend | Vercel (Python runtime) | Root directory `backend`, FastAPI preset, function region Singapore (`sin1`) |
+| Database | Neon (PostgreSQL 16) | Singapore region, close to the backend |
+| Scheduled sync | GitHub Actions | [`.github/workflows/sync.yml`](.github/workflows/sync.yml) |
+
+### Backend environment variables
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Neon connection string. `postgres://` and `postgresql://` URLs are switched to the psycopg driver automatically |
+| `SECRET_KEY` | A long random string, for example from `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `SCHEDULER_ENABLED` | `false`. Serverless functions do not stay running, so GitHub Actions runs the schedule |
+| `FRONTEND_ORIGIN` | The frontend URL, without a trailing slash (used for CORS) |
+
+On Vercel, the admin panel's **Run sync now** finishes the sync inside the request, so the button waits until both providers are done.
+
+### Frontend environment variables
+
+| Variable | Value |
+|---|---|
+| `VITE_API_URL` | The backend URL, without a trailing slash |
+
+`VITE_API_URL` is built into the JavaScript, so redeploy the frontend after changing it. `vercel.json` sends every route to `index.html`, so pages such as `/converter` also work after a refresh.
+
+### Database migrations
+
+Vercel does not run migrations. Run them from your machine, with `DATABASE_URL` set to the Neon connection string for the current terminal only:
+
+```bash
+cd backend
+# PowerShell: $env:DATABASE_URL = "<neon-connection-string>"
+# macOS/Linux: export DATABASE_URL="<neon-connection-string>"
+python -m alembic upgrade head
+
+# First deployment only
+python -m app.db.seed
+python -m app.jobs.sync --from 2024-01-01
+```
+
+Remove the variable afterwards (PowerShell: `Remove-Item env:DATABASE_URL`, macOS/Linux: `unset DATABASE_URL`) so that local commands use `.env` again. To make an account an admin in production, run the `UPDATE users` query from step 8 in the Neon SQL Editor.
+
+### Scheduled sync with GitHub Actions
+
+The **Sync rates** workflow runs `python -m app.jobs.sync` at 12:30 and 23:30 WIB on weekdays (`30 5,16 * * 1-5`, because GitHub uses UTC). It needs one repository secret, `DATABASE_URL`, set to the Neon connection string. The workflow can also be started by hand from the **Actions** tab. GitHub only runs scheduled workflows from the default branch, and scheduled runs may start late when GitHub is busy.
 
 ---
 
@@ -279,7 +351,7 @@ Endpoints under `/auth/me`, `/favorites`, `/alerts`, and `/notifications` requir
 |---|---|---|
 | GET | `/admin/overview` | Last sync, provider status, and totals |
 | GET | `/admin/sync-logs?provider=&limit=` | Recent sync logs |
-| POST | `/admin/sync` | Start a sync in the background (409 if one is already running) |
+| POST | `/admin/sync` | Run a sync and return when it finishes (409 if one is already running) |
 | GET | `/admin/currencies` | Every currency, with the sources that publish it |
 | PATCH | `/admin/currencies/{code}` | Show or hide a currency |
 
@@ -293,7 +365,7 @@ Admin endpoints require a token from an admin account.
 - [x] **Phase 1: Foundation & Data Pipeline**: database models, Frankfurter client, sync job, historical backfill, rates endpoints
 - [x] **Phase 2: Public Dashboard**: Home, Converter, Rate Detail, Currencies, 404
 - [x] **Phase 3: User Features**: authentication, favorites, rate alerts, notifications, profile and settings
-- [ ] **Phase 4: Polish, Testing & Deployment**
+- [x] **Phase 4: Polish, Testing & Deployment**
   - [x] Provider comparison and admin panel
   - [x] Responsive layout, decimal input, and dark mode
   - [x] API error documentation
@@ -301,7 +373,7 @@ Admin endpoints require a token from an admin account.
   - [x] Linting with Ruff and CI with GitHub Actions
   - [x] Scheduled sync
   - [x] About and FAQ
-  - [ ] Deployment
+  - [x] Deployment (Vercel, Neon, and GitHub Actions)
 
 ---
 
