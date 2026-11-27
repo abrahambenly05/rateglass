@@ -1,9 +1,18 @@
-const standard = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+const standard = new Intl.NumberFormat("id-ID", { 
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const precise = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 4 });
 
-/** Small values (below 10) get more decimals, e.g. 0,0055 or 13,59. */
+/**
+ * Values of 10 or more get two decimals, or none for whole numbers: 13,80 and 18.390.
+ * This is the same rule as the backend's format_rate, so alerts and notifications show
+ * the same number. Small values (below 10) keep up to four decimals, e.g. 0,0055.
+ */
 export function formatNumber(value: number): string {
-  return Math.abs(value) < 10 ? precise.format(value) : standard.format(value);
+  if (Math.abs(value) < 10) return precise.format(value);
+  const formatted = standard.format(value);
+  return formatted.endsWith(",00") ? formatted.slice(0, -3) : formatted;
 }
 
 export function formatPercent(value: number): string {
