@@ -19,7 +19,12 @@ const HISTORY: RateHistoryResponse = {
 
 describe("toCsv", () => {
   it("joins cells with commas and rows with CRLF", () => {
-    expect(toCsv([["a", "b"], [1, 2.5]])).toBe("a,b\r\n1,2.5\r\n");
+    expect(
+      toCsv([
+        ["a", "b"],
+        [1, 2.5],
+      ]),
+    ).toBe("a,b\r\n1,2.5\r\n");
   });
 
   it("quotes cells that contain commas, quotes or line breaks", () => {

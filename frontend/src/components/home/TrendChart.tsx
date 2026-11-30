@@ -53,9 +53,7 @@ export function TrendChart({ base = "USD" }: TrendChartProps) {
               aria-pressed={option.label === range.label}
               onClick={() => setRange(option)}
               className={`h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
-                option.label === range.label
-                  ? "bg-primary text-white"
-                  : "text-muted hover:text-ink"
+                option.label === range.label ? "bg-primary text-white" : "text-muted hover:text-ink"
               }`}
             >
               {option.label}

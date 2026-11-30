@@ -251,8 +251,7 @@ export function RateDetailPage() {
       )}
 
       <p className="text-sm text-muted">
-        Weekends and holidays show the last published rate. Source: {providerName} via
-        Frankfurter.
+        Weekends and holidays show the last published rate. Source: {providerName} via Frankfurter.
       </p>
     </div>
   );

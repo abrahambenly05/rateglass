@@ -19,5 +19,5 @@ export function convert(amount: number, from: string, to: string, map: RateMap):
   if (fromRate === undefined || toRate === undefined) {
     return null;
   }
-  return (amount * fromRate) / toRate
+  return (amount * fromRate) / toRate;
 }

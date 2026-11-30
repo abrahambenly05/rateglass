@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../lib/api";
-import type { AppNotification, ReadAllResult, UnreadCount } from "../lib/types"; 
+import type { AppNotification, ReadAllResult, UnreadCount } from "../lib/types";
 import { useAuth } from "./useAuth";
 
 const NOTIFICATIONS_KEY = ["notifications"];
@@ -30,7 +30,7 @@ export function useUnreadCount() {
 
 function useRefreshNotifications() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }); 
+  return () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
 }
 
 export function useMarkAsRead() {

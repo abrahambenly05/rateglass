@@ -15,7 +15,7 @@ describe("ThemeToggle", () => {
 
   it("offers dark mode when the page starts in light mode", () => {
     render(<ThemeToggle />);
-    
+
     expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeInTheDocument();
   });
 

@@ -14,7 +14,7 @@ export function NotificationBell() {
         `relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${
           isActive ? "bg-soft text-primary-dark" : "text-muted hover:bg-soft hover:text-ink"
         }`
-      } 
+      }
     >
       <svg
         viewBox="0 0 24 24"
@@ -24,7 +24,7 @@ export function NotificationBell() {
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        aria-hidden="true" 
+        aria-hidden="true"
       >
         <path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2zM10 21h4" />
       </svg>

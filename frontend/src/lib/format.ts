@@ -1,4 +1,4 @@
-const standard = new Intl.NumberFormat("id-ID", { 
+const standard = new Intl.NumberFormat("id-ID", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
