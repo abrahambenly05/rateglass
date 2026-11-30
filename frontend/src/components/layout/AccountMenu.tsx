@@ -101,7 +101,9 @@ export function AccountMenu({ className = "flex items-center gap-3" }: AccountMe
             >
               {getInitials(user.full_name)}
             </span>
-            <span className="hidden text-sm font-semibold sm:inline xl:hidden">{user.full_name}</span>
+            <span className="hidden text-sm font-semibold sm:inline xl:hidden">
+              {user.full_name}
+            </span>
           </>
         )}
       </NavLink>

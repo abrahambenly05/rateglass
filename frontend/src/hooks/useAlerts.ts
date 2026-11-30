@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../lib/api";
-import type { AlertChanges, AlertInput, RateAlert } from "../lib/types"; 
+import type { AlertChanges, AlertInput, RateAlert } from "../lib/types";
 import { useAuth } from "./useAuth";
 
 const ALERTS_KEY = ["alerts"];
@@ -25,7 +25,7 @@ export function useRefreshAlerts() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ALERTS_KEY }),
       queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
-  ]);
+    ]);
 }
 
 export function useCreateAlert() {

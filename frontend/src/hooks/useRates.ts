@@ -7,7 +7,7 @@ export function useLatestRates(provider = "BI") {
   return useQuery({
     queryKey: ["rates", "latest", provider],
     queryFn: async () =>
-      (await api.get<LatestRatesResponse>("/rates/latest", { params:  { provider } })).data,
+      (await api.get<LatestRatesResponse>("/rates/latest", { params: { provider } })).data,
     placeholderData: keepPreviousData,
   });
 }

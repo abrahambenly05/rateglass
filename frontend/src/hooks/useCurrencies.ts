@@ -8,5 +8,5 @@ export function useCurrencies() {
     queryKey: ["currencies"],
     queryFn: async () => (await api.get<Currency[]>("/currencies")).data,
     staleTime: Infinity,
-  })
+  });
 }

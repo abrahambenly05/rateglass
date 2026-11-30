@@ -31,7 +31,7 @@ export function RecentRatesTable({ base, provider }: RecentRatesTableProps) {
     })
     .reverse()
     .slice(0, MAX_ROWS);
-  
+
   return (
     <section
       aria-labelledby="recent-heading"
@@ -43,7 +43,7 @@ export function RecentRatesTable({ base, provider }: RecentRatesTableProps) {
 
       {isPending && <Skeleton className="h-64 w-full" />}
       {isError && <ErrorState onRetry={() => void refetch()} />}
-      
+
       {rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-105 border-collapse text-sm">

@@ -156,8 +156,7 @@ export function ConverterPage() {
                 {unitRate !== null ? (
                   <>
                     <span className="text-xl font-bold">
-                      1 {from} = <span className="text-primary">{formatNumber(unitRate)}</span>{" "}
-                      {to}
+                      1 {from} = <span className="text-primary">{formatNumber(unitRate)}</span> {to}
                     </span>
                     <span className="text-sm text-muted">
                       {providerName} reference rate

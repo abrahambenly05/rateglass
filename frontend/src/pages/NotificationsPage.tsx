@@ -157,7 +157,9 @@ export function NotificationsPage() {
       ))}
 
       {notifications.length > 0 && (
-        <p className="text-sm text-muted">Showing your latest {notifications.length} notifications.</p>
+        <p className="text-sm text-muted">
+          Showing your latest {notifications.length} notifications.
+        </p>
       )}
     </div>
   );

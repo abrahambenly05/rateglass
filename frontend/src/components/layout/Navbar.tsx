@@ -15,7 +15,9 @@ const NAV_LINKS = [
 
 function navLinkClass({ isActive }: { isActive: boolean }) {
   return `rounded-lg px-3.5 py-2.5 text-[15px] transition-colors ${
-    isActive ? "bg-soft font-semibold text-primary-dark" : "text-muted hover:bg-soft/60 hover:text-ink"
+    isActive
+      ? "bg-soft font-semibold text-primary-dark"
+      : "text-muted hover:bg-soft/60 hover:text-ink"
   }`;
 }
 

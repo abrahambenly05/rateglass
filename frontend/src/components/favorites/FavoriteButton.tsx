@@ -48,9 +48,7 @@ export function FavoriteButton({ base, quote = HOME_CURRENCY }: FavoriteButtonPr
     );
   }
 
-  const favorite = favoritesQuery.data?.find(
-    (item) => item.base === base && item.quote === quote,
-  );
+  const favorite = favoritesQuery.data?.find((item) => item.base === base && item.quote === quote);
   const isSaved = favorite !== undefined;
   const isBusy = favoritesQuery.isPending || addFavorite.isPending || removeFavorite.isPending;
 
