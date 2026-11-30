@@ -54,14 +54,14 @@ The demo uses public reference rates only. After a period without visitors, the 
 | Testing | Pytest, Vitest, React Testing Library |
 | Code quality | Ruff (backend), ESLint and Prettier (frontend) |
 | DevOps | Docker, Docker Compose, GitHub Actions |
-| Hosting | Vercel (frontend and backend), Neon (PostgreSQL) |
+| Hosting | Vercel (frontend, backend, and cron jobs), Neon (PostgreSQL) |
 
 ---
 
 ## Architecture
 
 ```
-Scheduler (GitHub Actions in production, APScheduler locally)
+Scheduler (Vercel Cron in production, APScheduler locally)
         │
         ▼
 Frankfurter API ──► Sync job ──► PostgreSQL ──► FastAPI ──► React dashboard
@@ -69,7 +69,7 @@ Frankfurter API ──► Sync job ──► PostgreSQL ──► FastAPI ──
                        └──► Alert checker ──► Notifications
 ```
 
-The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. The sync runs on a schedule (GitHub Actions in production, or inside the API process when running locally), can be started by an admin from the admin panel, or can be run by hand from the command line. Only one sync runs at a time.
+The frontend never calls the external API directly. A backend job fetches the rates and stores them, so the dashboard keeps working even if the external source is temporarily unavailable. After each sync, the alert checker compares active alerts with the latest rates and creates a notification for every alert that reaches its target. The sync runs on a schedule (Vercel Cron Jobs in production, with GitHub Actions as a backup, or inside the API process when running locally), can be started by an admin from the admin panel, or can be run by hand from the command line. Only one sync runs at a time.
 
 ---
 
@@ -77,8 +77,9 @@ The frontend never calls the external API directly. A backend job fetches the ra
 
 ```
 rateglass/
-├── .github/workflows/        # CI on every push, and the scheduled rate sync
+├── .github/workflows/        # CI on every push, and the backup rate sync
 ├── backend/
+│   ├── vercel.json           # Vercel Cron Jobs for the rate sync
 │   ├── alembic/              # database migrations
 │   ├── tests/                # Pytest API and scheduler tests
 │   └── app/
@@ -96,7 +97,7 @@ rateglass/
 │       ├── context/          # authentication state
 │       ├── hooks/            # TanStack Query hooks
 │       ├── lib/              # API client, types, and helpers
-│       ├── pages/            # route pages
+│       ├── pages/            # route pages, each loaded on demand
 │       └── test/             # Vitest setup (tests live next to their files)
 ├── docker-compose.yml
 └── .env.example
@@ -199,7 +200,7 @@ Sign out and sign in again to see the admin panel.
 
 ## Scheduled Sync
 
-When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate alerts on the schedule below. This is meant for running the API on your own machine or on a server that stays on. In production, GitHub Actions runs the same schedule instead (see [Deployment](#deployment)).
+When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate alerts on the schedule below. This is meant for running the API on your own machine or on a server that stays on. In production, Vercel Cron Jobs run the same schedule instead (see [Deployment](#deployment)).
 
 | Variable | Default | Description |
 |---|---|---|
@@ -218,7 +219,7 @@ The default runs at 12:30 and 23:30 WIB on weekdays: after Bank Indonesia publis
 | Frontend | Vercel | Root directory `frontend`, Vite preset |
 | Backend | Vercel (Python runtime) | Root directory `backend`, FastAPI preset, function region Singapore (`sin1`) |
 | Database | Neon (PostgreSQL 16) | Singapore region, close to the backend |
-| Scheduled sync | GitHub Actions | [`.github/workflows/sync.yml`](.github/workflows/sync.yml) |
+| Scheduled sync | Vercel Cron Jobs (GitHub Actions as a backup) | [`backend/vercel.json`](backend/vercel.json), [`.github/workflows/sync.yml`](.github/workflows/sync.yml) |
 
 ### Backend environment variables
 
@@ -226,8 +227,9 @@ The default runs at 12:30 and 23:30 WIB on weekdays: after Bank Indonesia publis
 |---|---|
 | `DATABASE_URL` | Neon connection string. `postgres://` and `postgresql://` URLs are switched to the psycopg driver automatically |
 | `SECRET_KEY` | A long random string, for example from `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `SCHEDULER_ENABLED` | `false`. Serverless functions do not stay running, so GitHub Actions runs the schedule |
+| `SCHEDULER_ENABLED` | `false`. Serverless functions do not stay running, so Vercel Cron Jobs run the schedule |
 | `FRONTEND_ORIGIN` | The frontend URL, without a trailing slash (used for CORS) |
+| `CRON_SECRET` | A long random string, different from `SECRET_KEY`. Vercel sends it to `/cron/sync`, and the endpoint is off when it is empty |
 
 On Vercel, the admin panel's **Run sync now** finishes the sync inside the request, so the button waits until both providers are done.
 
@@ -256,9 +258,11 @@ python -m app.jobs.sync --from 2024-01-01
 
 Remove the variable afterwards (PowerShell: `Remove-Item env:DATABASE_URL`, macOS/Linux: `unset DATABASE_URL`) so that local commands use `.env` again. To make an account an admin in production, run the `UPDATE users` query from step 8 in the Neon SQL Editor.
 
-### Scheduled sync with GitHub Actions
+### Scheduled sync
 
-The **Sync rates** workflow runs `python -m app.jobs.sync` at 12:30 and 23:30 WIB on weekdays (`30 5,16 * * 1-5`, because GitHub uses UTC). It needs one repository secret, `DATABASE_URL`, set to the Neon connection string. The workflow can also be started by hand from the **Actions** tab. GitHub only runs scheduled workflows from the default branch, and scheduled runs may start late when GitHub is busy.
+Vercel Cron Jobs call `GET /cron/sync` at 12:30 and 23:30 WIB on weekdays (`30 5 * * 1-5` and `30 16 * * 1-5`, in UTC), as set in `backend/vercel.json`. On the Hobby plan each job runs once a day and may start up to an hour late. The endpoint only runs when the request carries `CRON_SECRET`, and it skips the run if another sync is still going.
+
+The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
 
 ---
 
@@ -287,13 +291,17 @@ The tests do not call the Frankfurter API, and the scheduler is always off while
 From the `frontend` folder:
 
 ```bash
+npm run lint
+npm run format:check
 npm test
 npm run build
 ```
 
+Run `npm run format` to fix the formatting. Prettier uses 100-character lines, set in `.prettierrc.json`.
+
 ### Continuous Integration
 
-GitHub Actions runs the same checks on every push and pull request: Ruff and Pytest (with a PostgreSQL service) for the backend, and Vitest and the production build for the frontend.
+GitHub Actions runs the same checks on every push and pull request: Ruff and Pytest (with a PostgreSQL service) for the backend, and ESLint, Prettier, Vitest, and the production build for the frontend.
 
 ---
 
@@ -352,6 +360,14 @@ Endpoints under `/auth/me`, `/favorites`, `/alerts`, and `/notifications` requir
 
 Admin endpoints require a token from an admin account.
 
+### Internal
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/cron/sync` | Run a sync for Vercel Cron Jobs (skipped if one is already running) |
+
+This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is not listed in the API docs.
+
 ---
 
 ## Roadmap
@@ -369,7 +385,11 @@ Admin endpoints require a token from an admin account.
   - [x] Scheduled sync
   - [x] About and FAQ
   - [x] Deployment (Vercel, Neon, and GitHub Actions)
-- [x] **After launch**: CSV export of rate history
+- [x] **After launch**
+  - [x] CSV export of rate history
+  - [x] Prettier and ESLint checks in CI
+  - [x] Code splitting: each page loads on demand
+  - [x] On-time scheduled sync with Vercel Cron Jobs
 
 ---
 

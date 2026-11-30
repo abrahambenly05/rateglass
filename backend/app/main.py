@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import DbSession
 from app.api.responses import error_responses
-from app.api.routes import admin, alerts, auth, currencies, favorites, notifications, rates
+from app.api.routes import admin, alerts, auth, cron, currencies, favorites, notifications, rates
 from app.core.config import settings
 from app.jobs.scheduler import create_scheduler
 
@@ -45,6 +45,7 @@ app.add_middleware(
 )
 
 app.include_router(admin.router)
+app.include_router(cron.router)
 app.include_router(rates.router)
 app.include_router(currencies.router)
 app.include_router(auth.router)
