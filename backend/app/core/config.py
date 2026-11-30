@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     sync_cron: str = "30 12,23 * * mon-fri"
     sync_timezone: str = "Asia/Jakarta"
 
+    # Vercel Cron Jobs send this as "Authorization: Bearer <secret>". Empty turns /cron/sync off.
+    cron_secret: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         extra="ignore",
