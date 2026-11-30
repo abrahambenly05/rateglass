@@ -23,11 +23,10 @@ The demo uses public reference rates only. After a period without visitors, the 
 
 ## Features
 
-### Available
-
 - **Latest rates**: daily reference rates for 20 currencies against IDR, with daily change
 - **Currency converter**: convert between any two currencies, or to several currencies at once
 - **Rate detail**: historical chart (1W, 1M, 3M, 6M, 1Y, All) with high, low, and average
+- **CSV export**: download the rate history of any currency, source, and time range as a CSV file
 - **Currencies list**: search, filter by region, and sort by rate or daily change
 - **Two sources**: switch between Bank Indonesia and ECB reference rates on every page
 - **Accounts**: register and sign in with email and password
@@ -40,10 +39,6 @@ The demo uses public reference rates only. After a period without visitors, the 
 - **Scheduled sync**: rates and alerts are updated automatically twice every weekday
 - **Dark mode**: follows the system setting and remembers your choice
 - **About and FAQ**: where the data comes from, how the sync works, and answers to common questions
-
-### Planned
-
-- **CSV export**
 
 ---
 
@@ -374,6 +369,7 @@ Admin endpoints require a token from an admin account.
   - [x] Scheduled sync
   - [x] About and FAQ
   - [x] Deployment (Vercel, Neon, and GitHub Actions)
+- [x] **After launch**: CSV export of rate history
 
 ---
 
