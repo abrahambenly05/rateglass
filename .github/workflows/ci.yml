@@ -67,7 +67,7 @@ jobs:
         run: pytest -v
 
   frontend:
-    name: Frontend (Vitest + Build)
+    name: Frontend (ESLint + Prettier + Vitest + Build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -85,6 +85,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
 
       - name: Run tests
         run: npm test
