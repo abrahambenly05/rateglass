@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-primary: #7c3aed;
   --color-primary-dark: #6d28d9;
@@ -15,7 +15,8 @@
   --color-ink: #1e1b4b;
   --color-muted: #5b5785;
   --color-line: #e7e2f7;
-  --color-up: #16a34a;
+  /* Dark enough for 4.5:1 contrast on the light backgrounds (WCAG AA). */
+  --color-up: #15803d;
   --color-down: #dc2626;
 }
 
