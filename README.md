@@ -79,6 +79,7 @@ The frontend never calls the external API directly. A backend job fetches the ra
 
 ```
 rateglass/
+├── .github/dependabot.yml    # weekly dependency update pull requests
 ├── .github/workflows/        # CI on every push, and the backup rate sync
 ├── backend/
 │   ├── vercel.json           # Vercel Cron Jobs for the rate sync
@@ -306,6 +307,10 @@ Run `npm run format` to fix the formatting. Prettier uses 100-character lines, s
 
 GitHub Actions runs the same checks on every push and pull request: Ruff and Pytest (with a PostgreSQL service) for the backend, and ESLint, Prettier, Vitest, and the production build for the frontend.
 
+The `main` branch is protected: changes reach it only through pull requests, and both CI jobs must pass before a pull request can be merged.
+
+Dependabot checks the npm, pip, and GitHub Actions dependencies every Monday and opens one pull request per ecosystem for minor and patch updates. Major updates come as separate pull requests, because they may need code changes.
+
 ---
 
 ## API Endpoints
@@ -394,6 +399,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] Code splitting: each page loads on demand
   - [x] On-time scheduled sync with Vercel Cron Jobs
   - [x] Lighthouse audit: self-hosted font, meta description, robots.txt, and WCAG AA color contrast
+  - [x] Dependabot updates and branch protection on `main`
 
 ---
 
