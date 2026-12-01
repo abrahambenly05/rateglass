@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router-dom";
 import { AuthProvider } from "./context/AuthProvider";
 
 import { router } from "./router";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./index.css";
 
 const queryClient = new QueryClient({

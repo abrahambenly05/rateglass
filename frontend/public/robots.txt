@@ -1,0 +1,8 @@
+# Public pages may be indexed. Signed-in pages are not useful in search results.
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /alerts
+Disallow: /notifications
+Disallow: /settings
+Disallow: /admin
