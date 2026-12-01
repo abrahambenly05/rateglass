@@ -19,6 +19,8 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 
 The demo uses public reference rates only. After a period without visitors, the first request may take a few seconds while the backend starts.
 
+On Lighthouse (mobile), the public pages score 100 for Accessibility, Best Practices, and SEO, and around 90 to 96 for Performance. Performance scores vary slightly from run to run.
+
 ---
 
 ## Features
@@ -46,7 +48,7 @@ The demo uses public reference rates only. After a period without visitors, the 
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Axios, Recharts |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Axios, Recharts, Fontsource (self-hosted font) |
 | Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic, httpx, APScheduler |
 | Database | PostgreSQL 16 |
 | Auth | JWT (PyJWT), bcrypt |
@@ -92,6 +94,7 @@ rateglass/
 │       └── services/         # external API clients and notifications
 ├── frontend/
 │   ├── vercel.json           # sends every route to index.html on Vercel
+│   ├── public/               # static files served as they are, such as robots.txt
 │   └── src/
 │       ├── components/       # layout, UI, and page components
 │       ├── context/          # authentication state
@@ -390,6 +393,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] Prettier and ESLint checks in CI
   - [x] Code splitting: each page loads on demand
   - [x] On-time scheduled sync with Vercel Cron Jobs
+  - [x] Lighthouse audit: self-hosted font, meta description, robots.txt, and WCAG AA color contrast
 
 ---
 
