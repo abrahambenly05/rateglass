@@ -3,8 +3,10 @@ import { createBrowserRouter } from "react-router-dom";
 
 import { RequireAdmin } from "./components/auth/RequireAdmin";
 import { RequireAuth } from "./components/auth/RequireAuth";
+import { PageTitle, type TitleSource } from "./components/layout/PageTitle";
 import { RootLayout } from "./components/layout/RootLayout";
 import { Skeleton } from "./components/ui/Skeleton";
+import { rateDetailTitle } from "./lib/pageTitle";
 
 // Every page is downloaded the first time it is opened, so the first visit doesn't load
 // code (such as the chart library) that the current page doesn't use.
@@ -32,9 +34,17 @@ const RateDetailPage = lazyPage(() =>
 );
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage").then((m) => m.SettingsPage));
 
-/** Shows a skeleton in the page area while the page's code is downloading.  */
-function page(element: ReactNode) {
-  return <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}>{element}</Suspense>;
+/**
+ * Sets the tab title and shows a skeleton in the page area while the page's code is
+ * downloading. Without a title, the tab shows the home page title.
+ */
+function page(element: ReactNode, title?: TitleSource) {
+  return (
+    <>
+      <PageTitle title={title} />
+      <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}>{element}</Suspense>
+    </>
+  );
 }
 
 export const router = createBrowserRouter([
@@ -43,17 +53,18 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     children: [
       { index: true, element: page(<HomePage />) },
-      { path: "converter", element: page(<ConverterPage />) },
-      { path: "currencies", element: page(<CurrenciesPage />) },
-      { path: "rates/:base", element: page(<RateDetailPage />) },
-      { path: "compare", element: page(<ComparePage />) },
-      { path: "about", element: page(<AboutPage />) },
+      { path: "converter", element: page(<ConverterPage />, "Currency converter") },
+      { path: "currencies", element: page(<CurrenciesPage />, "Currencies") },
+      { path: "rates/:base", element: page(<RateDetailPage />, rateDetailTitle) },
+      { path: "compare", element: page(<ComparePage />, "Compare providers") },
+      { path: "about", element: page(<AboutPage />, "About") },
       {
         path: "dashboard",
         element: page(
           <RequireAuth>
             <DashboardPage />
           </RequireAuth>,
+          "Dashboard",
         ),
       },
       {
@@ -62,6 +73,7 @@ export const router = createBrowserRouter([
           <RequireAdmin>
             <AdminPage />
           </RequireAdmin>,
+          "Admin panel",
         ),
       },
       {
@@ -70,6 +82,7 @@ export const router = createBrowserRouter([
           <RequireAuth>
             <AlertsPage />
           </RequireAuth>,
+          "Rate alerts",
         ),
       },
       {
@@ -78,6 +91,7 @@ export const router = createBrowserRouter([
           <RequireAuth>
             <NotificationsPage />
           </RequireAuth>,
+          "Notifications",
         ),
       },
       {
@@ -86,10 +100,11 @@ export const router = createBrowserRouter([
           <RequireAuth>
             <SettingsPage />
           </RequireAuth>,
+          "Settings",
         ),
       },
-      { path: "*", element: page(<NotFoundPage />) },
+      { path: "*", element: page(<NotFoundPage />, "Page not found") },
     ],
   },
-  { path: "/login", element: page(<LoginPage />) },
+  { path: "/login", element: page(<LoginPage />, "Sign in") },
 ]);
