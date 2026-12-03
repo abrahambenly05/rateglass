@@ -53,7 +53,7 @@ On Lighthouse (mobile), the public pages score 100 for Accessibility, Best Pract
 | Database | PostgreSQL 16 |
 | Auth | JWT (PyJWT), bcrypt |
 | Data source | [Frankfurter API](https://frankfurter.dev) (ECB and Bank Indonesia reference rates) |
-| Testing | Pytest, Vitest, React Testing Library |
+| Testing | Pytest, Vitest, React Testing Library, Playwright |
 | Code quality | Ruff (backend), ESLint and Prettier (frontend) |
 | DevOps | Docker, Docker Compose, GitHub Actions |
 | Hosting | Vercel (frontend, backend, and cron jobs), Neon (PostgreSQL) |
@@ -95,6 +95,7 @@ rateglass/
 │       └── services/         # external API clients and notifications
 ├── frontend/
 │   ├── vercel.json           # sends every route to index.html on Vercel
+│   ├── e2e/                  # Playwright end-to-end tests, with the API mocked
 │   ├── public/               # static files served as they are, such as robots.txt
 │   └── src/
 │       ├── components/       # layout, UI, and page components
@@ -303,13 +304,24 @@ npm run build
 
 Run `npm run format` to fix the formatting. Prettier uses 100-character lines, set in `.prettierrc.json`.
 
+### End-to-end tests
+
+The Playwright tests open the app in Chromium and use it like a visitor would: reading the latest rates, converting amounts, swapping currencies, and switching the rate source. They answer every API request with dummy data, so they need neither the backend nor the database. From the `frontend` folder, install the browser once, then run the tests:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts the dev server on port 5174 by itself. Run `npm run test:e2e:ui` to watch each step in the browser.
+
 ### Continuous Integration
 
-GitHub Actions runs the same checks on every push and pull request: Ruff and Pytest (with a PostgreSQL service) for the backend, and ESLint, Prettier, Vitest, and the production build for the frontend.
+GitHub Actions runs the same checks on every push and pull request, in three jobs: Ruff and Pytest (with a PostgreSQL service) for the backend; ESLint, Prettier, Vitest, and the production build for the frontend; and the Playwright end-to-end tests. When an end-to-end test fails, its HTML report is uploaded with the run.
 
-The `main` branch is protected: changes reach it only through pull requests, and both CI jobs must pass before a pull request can be merged.
+The `main` branch is protected: changes reach it only through pull requests, and all three CI jobs must pass before a pull request can be merged. CodeQL also scans the code for security issues on every push and pull request.
 
-Dependabot checks the npm, pip, and GitHub Actions dependencies every Monday and opens one pull request per ecosystem for minor and patch updates. Major updates come as separate pull requests, because they may need code changes.
+Dependabot checks the npm, pip, and GitHub Actions dependencies every Monday and opens one pull request per ecosystem for minor and patch updates. Major updates come as separate pull requests, because they may need code changes. Security fixes are opened as soon as an advisory is published.
 
 ---
 
@@ -400,6 +412,9 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] On-time scheduled sync with Vercel Cron Jobs
   - [x] Lighthouse audit: self-hosted font, meta description, robots.txt, and WCAG AA color contrast
   - [x] Dependabot updates and branch protection on `main`
+  - [x] A browser tab title for every page
+  - [x] CodeQL code scanning and Dependabot security updates
+  - [x] End-to-end tests with Playwright, run in CI
 
 ---
 
