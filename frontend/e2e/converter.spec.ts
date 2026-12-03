@@ -40,8 +40,6 @@ test("switches the rate source to the ECB", async ({ page }) => {
   await ecb.click();
 
   await expect(ecb).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('output[for="cv-amount cv-from cv-to"]')).toHaveText(
-    "16.100.000 IDR",
-  );
+  await expect(page.locator('output[for="cv-amount cv-from cv-to"]')).toHaveText("16.100.000 IDR");
   await expect(page.getByText("ECB reference rate · published 30 Nov 2026")).toBeVisible();
 });
