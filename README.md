@@ -306,7 +306,7 @@ Run `npm run format` to fix the formatting. Prettier uses 100-character lines, s
 
 ### End-to-end tests
 
-The Playwright tests open the app in Chromium and use it like a visitor would: reading the latest rates, converting amounts, swapping currencies, and switching the rate source. They answer every API request with dummy data, so they need neither the backend nor the database. From the `frontend` folder, install the browser once, then run the tests:
+The Playwright tests open the app in Chromium and use it like a visitor would. On the public pages, they read the latest rates, convert amounts, swap currencies, and switch the rate source. On the signed-in pages, they check that signed-out visitors are sent to the login page, sign in with a dummy account, reject a wrong password, and create and delete rate alerts. They answer every API request with dummy data, so they need neither the backend nor the database. From the `frontend` folder, install the browser once, then run the tests:
 
 ```bash
 npx playwright install chromium
