@@ -2,15 +2,32 @@ import type { Page, Route } from "@playwright/test";
 
 import { MOCK_API_URL } from "../playwright.config";
 import type {
+  AlertInput,
   Currency,
   LatestRate,
   LatestRatesResponse,
+  LoginInput,
+  RateAlert,
   RateHistoryResponse,
+  TokenResponse,
+  User,
 } from "../src/lib/types";
 
 // Dummy reference rates, not real market data. Round numbers keep the expected results
 // in the tests easy to check by hand.
 export const LATEST_DATE = "2026-11-30";
+
+// A dummy account that exists only in these tests.
+export const DEMO_USER: User = {
+  id: 1,
+  email: "demo@example.com",
+  full_name: "Demo User",
+  is_admin: false,
+  default_provider: "BI",
+  created_at: "2026-11-01T00:00:00Z",
+};
+export const DEMO_PASSWORD = "dummy-password";
+const DEMO_TOKEN = "dummy-token";
 
 const CURRENCIES: Currency[] = [
   { code: "IDR", name: "Indonesian Rupiah", symbol: "Rp" },
@@ -96,26 +113,107 @@ function reply(route: Route, json: unknown, status = 200) {
   return route.fulfill({ status, json, headers: CORS_HEADERS });
 }
 
+type MockOptions = {
+  /** Alerts the signed-in user already has when the test starts */
+  alerts?: RateAlert[];
+};
+
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
-export async function mockApi(page: Page): Promise<void> {
+export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
+  // Each test gets its own list, so tests never see each other's alerts.
+  const alerts: RateAlert[] = [...(options.alerts ?? [])];
+  let nextAlertId = alerts.length + 1;
+
   await page.route(`${MOCK_API_URL}/**`, async (route) => {
     const request = route.request();
-    if (request.method() === "OPTIONS") {
+    const method = request.method();
+    if (method === "OPTIONS") {
       return route.fulfill({ status: 204, headers: CORS_HEADERS });
     }
 
     const url = new URL(request.url());
-    switch (url.pathname) {
-      case "/currencies":
-        return reply(route, CURRENCIES);
-      case "/rates/latest":
-        return reply(route, latestRates(url.searchParams.get("provider") ?? "BI"));
-      case "/rates/history":
-        return reply(route, rateHistory(url.searchParams));
-      default:
-        // Shows up in the terminal, so a missing mock is easy to spot.
-        console.warn(`No mock for ${request.method()} ${url.pathname}`);
-        return reply(route, { detail: "Not mocked." }, 404);
+    const path = url.pathname;
+
+    // Public endpoints
+    if (method === "GET" && path === "/currencies") {
+      return reply(route, CURRENCIES);
     }
+    if (method === "GET" && path === "/rates/latest") {
+      return reply(route, latestRates(url.searchParams.get("provider") ?? "BI"));
+    }
+    if (method === "GET" && path === "/rates/history") {
+      return reply(route, rateHistory(url.searchParams));
+    }
+    if (method === "POST" && path === "/auth/login") {
+      const input = request.postDataJSON() as LoginInput;
+      if (input.email === DEMO_USER.email && input.password === DEMO_PASSWORD) {
+        const session: TokenResponse = {
+          access_token: DEMO_TOKEN,
+          token_type: "bearer",
+          user: DEMO_USER,
+        };
+        return reply(route, session);
+      }
+      return reply(route, { detail: "Incorrect email or password." }, 401);
+    }
+
+    // Like the real API, everything below needs a signed-in user.
+    const headers = await request.allHeaders();
+    if (headers.authorization !== `Bearer ${DEMO_TOKEN}`) {
+      return reply(route, { detail: "Not authenticated." }, 401);
+    }
+
+    if (method === "GET" && path === "/auth/me") {
+      return reply(route, DEMO_USER);
+    }
+    if (method === "GET" && path === "/favorites") {
+      return reply(route, []);
+    }
+    if (method === "GET" && path === "/notifications") {
+      return reply(route, []);
+    }
+    if (method === "GET" && path === "/notifications/unread-count") {
+      return reply(route, { unread: 0 });
+    }
+    if (method === "GET" && path === "/alerts") {
+      return reply(route, alerts);
+    }
+    if (method === "POST" && path === "/alerts") {
+      const input = request.postDataJSON() as AlertInput;
+      const alert: RateAlert = {
+        id: nextAlertId++,
+        base: input.base,
+        quote: input.quote ?? "IDR",
+        provider: input.provider ?? "BI",
+        direction: input.direction,
+        target_rate: input.target_rate,
+        triggered_at: null,
+        triggered_rate: null,
+        created_at: new Date().toISOString(),
+      };
+      alerts.push(alert);
+      return reply(route, alert, 201);
+    }
+
+    const alertPath = path.match(/^\/alerts\/(\d+)$/);
+    if (method === "DELETE" && alertPath) {
+      const index = alerts.findIndex((alert) => alert.id === Number(alertPath[1]));
+      if (index === -1) {
+        return reply(route, { detail: "Alert not found." }, 404);
+      }
+      alerts.splice(index, 1);
+      return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    }
+
+    // Shows up in the terminal, so a missing mock is easy to spot.
+    console.warn(`No mock for ${method} ${path}`);
+    return reply(route, { detail: "Not mocked." }, 404);
   });
+}
+
+/** Starts the test signed in as the demo user, without going through the login form. */
+export async function signIn(page: Page): Promise<void> {
+  await page.addInitScript((token) => {
+    localStorage.setItem("rateglass_token", token);
+  }, DEMO_TOKEN);
 }
