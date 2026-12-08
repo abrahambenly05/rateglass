@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useRateHistory } from "../../hooks/useRates";
 import { daysAgo, formatNumber } from "../../lib/format";
-import { RateAreaChart } from "../charts/RateAreaChart";
+import { LazyRateAreaChart } from "../charts/LazyRateAreaChart";
 import { ChangeBadge } from "../ui/ChangeBadge";
 import { ErrorState } from "../ui/ErrorState";
 import { Skeleton } from "../ui/Skeleton";
@@ -67,7 +67,7 @@ export function TrendChart({ base = "USD" }: TrendChartProps) {
 
       {data && (
         <>
-          <RateAreaChart points={data.points} label={`${base}/IDR`} />
+          <LazyRateAreaChart points={data.points} label={`${base}/IDR`} />
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[

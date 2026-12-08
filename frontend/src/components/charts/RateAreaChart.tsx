@@ -17,7 +17,7 @@ import { TOOLTIP_STYLE } from "./tooltipStyle";
 const DAY_MS = 86_400_000;
 const LONG_RANGE_DAYS = 180;
 
-type RateAreaChartProps = {
+export type RateAreaChartProps = {
   points: HistoryPoint[];
   label: string;
   heightClass?: string;
