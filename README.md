@@ -159,7 +159,7 @@ python -m app.db.seed
 ### 5. Load exchange rates
 
 ```bash
-# Latest rates (also checks rate alerts)
+# Rates from the last 7 days (also checks rate alerts)
 python -m app.jobs.sync
 
 # Optional: historical rates since 2024
@@ -214,6 +214,8 @@ When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate
 | `SYNC_TIMEZONE` | `Asia/Jakarta` | Time zone used to read `SYNC_CRON` |
 
 The default runs at 12:30 and 23:30 WIB on weekdays: after Bank Indonesia publishes its rates in the morning, and after the ECB publishes in the afternoon, Central European Time. Neither source publishes on weekends. If the server is asleep at sync time, the sync runs once when it wakes up, within one hour.
+
+Every sync reads the last 7 days, not only the newest date. If a source publishes a day late, or a scheduled sync does not run, the missing day is saved by the next sync. Rates that are already stored are updated, not duplicated.
 
 ---
 
