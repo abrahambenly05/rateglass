@@ -24,6 +24,15 @@ QUOTE_CURRENCY = "IDR"
 CHUNK_SIZE = 1000
 # A "running" log older than this is treated as a crashed sync, not a running one.
 SYNC_TIMEOUT = timedelta(minutes=15)
+# A sync without a start date reads this many days back instead of only the newest date.
+# A source can publish more than one day between two syncs, and a scheduled sync can be
+# skipped; reading a week back saves those days too. Stored rates are updated, not duplicated.
+LOOKBACK_DAYS = 7
+
+
+def default_start(today: date | None = None) -> date:
+    """The first date a sync reads when no start date is given."""
+    return (today or datetime.now(UTC).date()) - timedelta(days=LOOKBACK_DAYS)
 
 
 def is_sync_running(db: Session) -> bool:
@@ -76,6 +85,10 @@ def sync_provider(
     start: date | None = None,
     end: date | None = None,
 ) -> SyncLog:
+    """Save one provider's rates against IDR. Without a start date, reads the last week."""
+    if start is None:
+        start = default_start()
+
     log = SyncLog(provider_code=provider_code, status="running")
     db.add(log)
     db.commit()
@@ -154,7 +167,10 @@ def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync exchange rates from Frankfurter API.")
     parser.add_argument(
-        "--from", dest="start", type=date.fromisoformat, help="Start date (YYYY-MM-DD)"
+        "--from",
+        dest="start",
+        type=date.fromisoformat,
+        help=f"Start date (YYYY-MM-DD). Defaults to {LOOKBACK_DAYS} days ago.",
     )
     parser.add_argument("--to", dest="end", type=date.fromisoformat, help="End date (YYYY-MM-DD)")
     args = parser.parse_args()
