@@ -7,6 +7,7 @@ import { PageTitle, type TitleSource } from "./components/layout/PageTitle";
 import { RootLayout } from "./components/layout/RootLayout";
 import { Skeleton } from "./components/ui/Skeleton";
 import { rateDetailTitle } from "./lib/pageTitle";
+import { rateDetailLoader } from "./pages/rateDetailLoader";
 
 // Every page is downloaded the first time it is opened, so the first visit doesn't load
 // code (such as the chart library) that the current page doesn't use.
@@ -34,6 +35,8 @@ const RateDetailPage = lazyPage(() =>
 );
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage").then((m) => m.SettingsPage));
 
+const pageSkeleton = <Skeleton className="h-96 w-full rounded-3xl" />;
+
 /**
  * Sets the tab title and shows a skeleton in the page area while the page's code is
  * downloading. Without a title, the tab shows the home page title.
@@ -42,7 +45,7 @@ function page(element: ReactNode, title?: TitleSource) {
   return (
     <>
       <PageTitle title={title} />
-      <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}>{element}</Suspense>
+      <Suspense fallback={pageSkeleton}>{element}</Suspense>
     </>
   );
 }
@@ -55,7 +58,17 @@ export const router = createBrowserRouter([
       { index: true, element: page(<HomePage />) },
       { path: "converter", element: page(<ConverterPage />, "Currency converter") },
       { path: "currencies", element: page(<CurrenciesPage />, "Currencies") },
-      { path: "rates/:base", element: page(<RateDetailPage />, rateDetailTitle) },
+      {
+        path: "rates/:base",
+        element: page(<RateDetailPage />, rateDetailTitle),
+        // Starts fetching the page's data while its code downloads.
+        loader: rateDetailLoader,
+        // Shown on the first visit while the loader runs, the same as the code-loading skeleton.
+        hydrateFallbackElement: pageSkeleton,
+        // Only fetch early when the page is opened. Switching the source or the time range
+        // is handled by the page's own queries, as before.
+        shouldRevalidate: () => false,
+      },
       { path: "compare", element: page(<ComparePage />, "Compare providers") },
       { path: "about", element: page(<AboutPage />, "About") },
       {

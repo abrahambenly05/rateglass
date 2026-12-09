@@ -12,6 +12,7 @@ import { useLatestRates, useRateHistory } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
 import { downloadCsv, historyCsvFilename, historyToCsv } from "../lib/csv";
 import { daysAgo, formatDate, formatNumber, formatPercent } from "../lib/format";
+import { DEFAULT_RANGE_DAYS, providerFromSearch } from "./rateDetailLoader";
 
 const PROVIDERS = [
   { code: "BI", name: "Bank Indonesia" },
@@ -25,7 +26,7 @@ type Range = {
 
 const RANGES: Range[] = [
   { label: "1W", days: 7 },
-  { label: "1M", days: 30 },
+  { label: "1M", days: DEFAULT_RANGE_DAYS },
   { label: "3M", days: 90 },
   { label: "6M", days: 180 },
   { label: "1Y", days: 365 },
@@ -39,7 +40,7 @@ export function RateDetailPage() {
   const code = base.toUpperCase();
 
   const [params, setParams] = useSearchParams();
-  const provider = params.get("provider") === "ECB" ? "ECB" : "BI";
+  const provider = providerFromSearch(params);
   const [range, setRange] = useState(RANGES[1]);
 
   const currenciesQuery = useCurrencies();
