@@ -1,32 +1,19 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
-import { TOOLTIP_STYLE } from "../components/charts/tooltipStyle";
+import type { CompareChartPoint } from "../components/charts/CompareLineChart";
+import { LazyCompareLineChart } from "../components/charts/LazyCompareLineChart";
 import { CurrencySelect } from "../components/converter/CurrencySelect";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
 import { useLatestRates, useRateHistory } from "../hooks/useRates";
-import { getMonthTicks } from "../lib/chartTicks";
 import { HOME_CURRENCY } from "../lib/convert";
-import { formatDate, formatNumber } from "../lib/format";
+import { formatDate } from "../lib/format";
 import type { LatestRate } from "../lib/types";
 
 const DEFAULT_BASE = "USD";
 const HISTORY_MONTHS = 3;
-
-const ECB_COLOR = "var(--color-accent)";
-const BI_COLOR = "var(--color-primary)";
 
 // Always two decimals, so values line up in the cards and the table.
 const twoDecimals = new Intl.NumberFormat("id-ID", {
@@ -36,27 +23,6 @@ const twoDecimals = new Intl.NumberFormat("id-ID", {
 
 function formatRate(value: number): string {
   return twoDecimals.format(value);
-}
-
-const MONTH_LABELS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-// "2026-08-12" -> "Aug 2026"
-function formatMonth(date: string): string {
-  const [year, month] = date.split("-");
-  return `${MONTH_LABELS[Number(month) - 1]} ${year}`;
 }
 
 function monthsAgo(months: number): string {
@@ -74,12 +40,6 @@ function formatSignedPercent(value: number): string {
 function getDifferencePercent(ecbRate: number, biRate: number): number {
   return ((biRate - ecbRate) / ecbRate) * 100;
 }
-
-type ChartPoint = {
-  date: string;
-  ecb: number | null;
-  bi: number | null;
-};
 
 type ProviderCardProps = {
   name: string;
@@ -142,8 +102,8 @@ export function ComparePage() {
   const ecbHistoryQuery = useRateHistory({ base, start, provider: "ECB" });
   const biHistoryQuery = useRateHistory({ base, start, provider: "BI" });
 
-  const chartData = useMemo<ChartPoint[]>(() => {
-    const byDate = new Map<string, ChartPoint>();
+  const chartData = useMemo<CompareChartPoint[]>(() => {
+    const byDate = new Map<string, CompareChartPoint>();
     for (const point of ecbHistoryQuery.data?.points ?? []) {
       byDate.set(point.rate_date, { date: point.rate_date, ecb: point.rate, bi: null });
     }
@@ -157,13 +117,6 @@ export function ComparePage() {
     }
     return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   }, [ecbHistoryQuery.data, biHistoryQuery.data]);
-
-  // One axis tick per month, on the first date that has data. The first month is
-  // skipped: it only starts partway through and its label would sit on the Y axis.
-  const monthTicks = useMemo(
-    () => getMonthTicks(chartData.map((point) => point.date)),
-    [chartData],
-  );
 
   const ecbRate = ecbByCode.get(base);
   const biRate = biByCode.get(base);
@@ -262,55 +215,7 @@ export function ComparePage() {
             )}
 
             {!isHistoryLoading && !isHistoryError && (
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                    <CartesianGrid stroke="var(--color-line)" vertical={false} />
-                    <XAxis
-                      dataKey="date"
-                      ticks={monthTicks}
-                      tickFormatter={formatMonth}
-                      tickMargin={8}
-                      tick={{ fill: "var(--color-muted)", fontSize: 12 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      domain={["auto", "auto"]}
-                      padding={{ top: 16, bottom: 8 }}
-                      tickFormatter={(value: number) => formatNumber(value)}
-                      width={80}
-                      tick={{ fill: "var(--color-muted)", fontSize: 12 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      formatter={(value) => formatRate(Number(value))}
-                      labelFormatter={(label) => formatDate(String(label))}
-                      {...TOOLTIP_STYLE}
-                    />
-                    <Legend />
-                    <Line
-                      type="monotone"
-                      dataKey="ecb"
-                      name="ECB"
-                      stroke={ECB_COLOR}
-                      strokeWidth={2}
-                      dot={false}
-                      connectNulls
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="bi"
-                      name="Bank Indonesia"
-                      stroke={BI_COLOR}
-                      strokeWidth={2}
-                      dot={false}
-                      connectNulls
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <LazyCompareLineChart data={chartData} formatValue={formatRate} />
             )}
           </section>
 

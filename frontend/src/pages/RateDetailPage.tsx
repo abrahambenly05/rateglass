@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import { RateAreaChart } from "../components/charts/RateAreaChart";
+import { LazyRateAreaChart } from "../components/charts/LazyRateAreaChart";
 import { FavoriteButton } from "../components/favorites/FavoriteButton";
 import { RecentRatesTable } from "../components/rates/RecentRatesTable";
 import { ChangeBadge } from "../components/ui/ChangeBadge";
@@ -218,7 +218,7 @@ export function RateDetailPage() {
 
             {historyQuery.data && stats && (
               <>
-                <RateAreaChart
+                <LazyRateAreaChart
                   points={historyQuery.data.points}
                   label={`${code}/IDR`}
                   heightClass="h-80"
