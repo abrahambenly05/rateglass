@@ -1,15 +1,19 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api } from "../lib/api";
 import type { LatestRatesResponse, RateHistoryResponse } from "../lib/types";
 
-export function useLatestRates(provider = "BI") {
-  return useQuery({
+/** The latest rates query, shared by the hook and by route loaders that fetch it early. */
+export function latestRatesQuery(provider = "BI") {
+  return queryOptions({
     queryKey: ["rates", "latest", provider],
     queryFn: async () =>
       (await api.get<LatestRatesResponse>("/rates/latest", { params: { provider } })).data,
-    placeholderData: keepPreviousData,
   });
+}
+
+export function useLatestRates(provider = "BI") {
+  return useQuery({ ...latestRatesQuery(provider), placeholderData: keepPreviousData });
 }
 
 type RateHistoryParams = {
@@ -19,8 +23,9 @@ type RateHistoryParams = {
   provider?: string;
 };
 
-export function useRateHistory({ base, start, end, provider = "BI" }: RateHistoryParams) {
-  return useQuery({
+/** The rate history query, shared by the hook and by route loaders that fetch it early. */
+export function rateHistoryQuery({ base, start, end, provider = "BI" }: RateHistoryParams) {
+  return queryOptions({
     queryKey: ["rates", "history", provider, base, start, end],
     queryFn: async () =>
       (
@@ -28,6 +33,9 @@ export function useRateHistory({ base, start, end, provider = "BI" }: RateHistor
           params: { base, start, end, provider },
         })
       ).data,
-    placeholderData: keepPreviousData,
   });
+}
+
+export function useRateHistory(params: RateHistoryParams) {
+  return useQuery({ ...rateHistoryQuery(params), placeholderData: keepPreviousData });
 }
