@@ -19,7 +19,7 @@ RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily
 
 The demo uses public reference rates only. After a period without visitors, the first request may take a few seconds while the backend starts.
 
-On Lighthouse (mobile), the public pages score 100 for Accessibility, Best Practices, and SEO. For Performance, the home page scores 99 and the other public pages around 90 to 96. Performance scores vary slightly from run to run.
+On Lighthouse (mobile), the public pages score 100 for Accessibility, Best Practices, and SEO. For Performance, the home, converter, currencies, and about pages score 98 to 99, the compare page 95, and the rate detail page 90. Performance scores vary slightly from run to run.
 
 ---
 
@@ -419,6 +419,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] End-to-end tests with Playwright, run in CI
   - [x] Rate sync reads the last 7 days, so a late or missed day is filled in
   - [x] No layout shift from the footer, and the home chart loads only when it scrolls into view
+  - [x] Charts on the rate detail and compare pages load after the page content, not before it
 
 ---
 
