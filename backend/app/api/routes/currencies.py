@@ -1,11 +1,14 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
+from app.api.cache import cache_publicly
 from app.api.deps import DbSession
 from app.models import Currency
 from app.schemas.currency import CurrencyOut
 
-router = APIRouter(prefix="/currencies", tags=["currencies"])
+router = APIRouter(
+    prefix="/currencies", tags=["currencies"], dependencies=[Depends(cache_publicly)]
+)
 
 
 @router.get("", response_model=list[CurrencyOut])

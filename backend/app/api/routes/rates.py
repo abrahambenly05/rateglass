@@ -2,10 +2,11 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.cache import cache_publicly
 from app.api.deps import DbSession
 from app.api.responses import error_responses
 from app.models import ExchangeRate, Provider
@@ -17,7 +18,7 @@ from app.schemas.rate import (
     RateHistoryResponse,
 )
 
-router = APIRouter(prefix="/rates", tags=["rates"])
+router = APIRouter(prefix="/rates", tags=["rates"], dependencies=[Depends(cache_publicly)])
 
 CurrencyCode = Annotated[str, Query(min_length=3, max_length=3, pattern="^[A-Za-z]{3}$")]
 ProviderCode = Annotated[str, Query(min_length=2, max_length=10, pattern="^[A-Za-z]+$")]

@@ -240,6 +240,8 @@ Every sync reads the last 7 days, not only the newest date. If a source publishe
 
 On Vercel, the admin panel's **Run sync now** finishes the sync inside the request, so the button waits until both providers are done.
 
+The public rate endpoints (`/currencies`, `/rates/latest`, and `/rates/history`) send `Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=600`. Vercel's CDN can then answer them for a few minutes without running the function. Requests from signed-in users carry an `Authorization` header and are never cached, and error responses are not cached either. After a sync, visitors who are not signed in can see the previous rates for up to about 15 minutes.
+
 ### Frontend environment variables
 
 | Variable | Value |
@@ -422,6 +424,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] Charts on the rate detail and compare pages load after the page content, not before it
   - [x] The rate detail page starts loading its data while its code downloads
   - [x] End-to-end tests check that the charts load when they scroll into view
+  - [x] Public rate endpoints are cached on Vercel's CDN for a few minutes
 
 ---
 
