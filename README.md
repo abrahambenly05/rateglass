@@ -48,7 +48,7 @@ On Lighthouse (mobile), the public pages score 100 for Accessibility, Best Pract
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Axios, Recharts, Fontsource (self-hosted font) |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Recharts, Fontsource (self-hosted font) |
 | Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic, httpx, APScheduler |
 | Database | PostgreSQL 16 |
 | Auth | JWT (PyJWT), bcrypt |
@@ -425,6 +425,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] The rate detail page starts loading its data while its code downloads
   - [x] End-to-end tests check that the charts load when they scroll into view
   - [x] Public rate endpoints are cached on Vercel's CDN for a few minutes
+  - [x] The API client uses the browser's fetch instead of Axios, so every page downloads about 21 kB less (gzip)
 
 ---
 

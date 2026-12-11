@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { useState, type ReactNode } from "react";
 
-import { api } from "../lib/api";
+import { api, isApiError } from "../lib/api";
 import { clearToken, getToken, setToken } from "../lib/token";
 import type { LoginInput, RegisterInput, TokenResponse, User } from "../lib/types";
 import { AuthContext } from "./AuthContext";
@@ -13,7 +12,7 @@ async function fetchCurrentUser(): Promise<User | null> {
     return data;
   } catch (error) {
     // An expired or invalid token means the user is signed out.
-    if (isAxiosError(error) && error.response?.status === 401) {
+    if (isApiError(error) && error.response?.status === 401) {
       clearToken();
       return null;
     }
