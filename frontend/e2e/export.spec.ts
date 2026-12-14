@@ -25,7 +25,7 @@ test("rate detail exports the selected range as a CSV file", async ({ page }) =>
   expect(history.points.length).toBeGreaterThan(0);
 
   // The button stays disabled while the previous range is still on screen.
-  const exportButton = chart.getByRole("button", { name: "Export USD/IDR 1Y history as CSV" });
+  const exportButton = chart.getByRole("button", { name: "Export CSV of USD/IDR 1Y history" });
   await expect(exportButton).toBeEnabled();
 
   const downloadPromise = page.waitForEvent("download");
