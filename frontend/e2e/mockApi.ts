@@ -3,13 +3,16 @@ import type { Page, Route } from "@playwright/test";
 import { MOCK_API_URL } from "../playwright.config";
 import type {
   AlertInput,
+  AppNotification,
   Currency,
   LatestRate,
   LatestRatesResponse,
   LoginInput,
   RateAlert,
   RateHistoryResponse,
+  ReadAllResult,
   TokenResponse,
+  UnreadCount,
   User,
 } from "../src/lib/types";
 
@@ -116,6 +119,8 @@ function reply(route: Route, json: unknown, status = 200) {
 type MockOptions = {
   /** Alerts the signed-in user already has when the test starts */
   alerts?: RateAlert[];
+  /** Notifications the signed-in user already has when the test starts */
+  notifications?: AppNotification[];
 };
 
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
@@ -123,6 +128,10 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
   // Each test gets its own list, so tests never see each other's alerts.
   const alerts: RateAlert[] = [...(options.alerts ?? [])];
   let nextAlertId = alerts.length + 1;
+  // Copies, because marking a notification as read changes it.
+  const notifications: AppNotification[] = (options.notifications ?? []).map((item) => ({
+    ...item,
+  }));
 
   await page.route(`${MOCK_API_URL}/**`, async (route) => {
     const request = route.request();
@@ -170,11 +179,29 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
       return reply(route, []);
     }
     if (method === "GET" && path === "/notifications") {
-      return reply(route, []);
+      return reply(route, notifications);
     }
     if (method === "GET" && path === "/notifications/unread-count") {
-      return reply(route, { unread: 0 });
+      const count: UnreadCount = { unread: notifications.filter((item) => !item.is_read).length };
+      return reply(route, count);
     }
+    if (method === "POST" && path === "/notifications/read-all") {
+      const unread = notifications.filter((item) => !item.is_read);
+      unread.forEach((item) => (item.is_read = true));
+      const result: ReadAllResult = { updated: unread.length };
+      return reply(route, result);
+    }
+
+    const readPath = path.match(/^\/notifications\/(\d+)\/read$/);
+    if (method === "POST" && readPath) {
+      const notification = notifications.find((item) => item.id === Number(readPath[1]));
+      if (!notification) {
+        return reply(route, { detail: "Notification not found." }, 404);
+      }
+      notification.is_read = true;
+      return reply(route, notification);
+    }
+
     if (method === "GET" && path === "/alerts") {
       return reply(route, alerts);
     }
