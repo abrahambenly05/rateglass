@@ -100,7 +100,7 @@ export function RateDetailPage() {
   return (
     <div className="flex flex-col gap-8">
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
-        <Link to="/currencies" className="hover:text-primary">
+        <Link to="/currencies" className="hover:text-primary-dark">
           Currencies
         </Link>{" "}
         / {code} to IDR
@@ -206,7 +206,7 @@ export function RateDetailPage() {
                   type="button"
                   disabled={!canExport}
                   onClick={exportHistory}
-                  aria-label={`Export ${code}/IDR ${range.label} history as CSV`}
+                  aria-label={`Export CSV of ${code}/IDR ${range.label} history`}
                   className="h-11 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-primary-dark transition-colors hover:bg-soft disabled:opacity-50"
                 >
                   Export CSV

@@ -60,7 +60,7 @@ export function HomePage() {
           <h2 id="major-heading" className="text-2xl font-bold">
             Major currencies to IDR
           </h2>
-          <Link to="/currencies" className="font-semibold text-primary hover:text-primary-dark">
+          <Link to="/currencies" className="font-semibold text-primary-dark hover:underline">
             See all currencies
           </Link>
         </div>
