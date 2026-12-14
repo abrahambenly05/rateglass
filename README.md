@@ -310,7 +310,7 @@ Run `npm run format` to fix the formatting. Prettier uses 100-character lines, s
 
 ### End-to-end tests
 
-The Playwright tests open the app in Chromium and use it like a visitor would. On the public pages, they read the latest rates, convert amounts, swap currencies, and switch the rate source. On a phone-sized screen, they check that the home and compare charts load only when they scroll into view, and that the rate detail page asks the API for each piece of data once. They also download the rate detail page's CSV export and compare its file name and content with the data the page received. On the signed-in pages, they check that signed-out visitors are sent to the login page, sign in with a dummy account, reject a wrong password, and create and delete rate alerts. They answer every API request with dummy data, so they need neither the backend nor the database. From the `frontend` folder, install the browser once, then run the tests:
+The Playwright tests open the app in Chromium and use it like a visitor would. On the public pages, they read the latest rates, convert amounts, swap currencies, and switch the rate source. On a phone-sized screen, they check that the home and compare charts load only when they scroll into view, and that the rate detail page asks the API for each piece of data once. They also download the rate detail page's CSV export and compare its file name and content with the data the page received. On the signed-in pages, they check that signed-out visitors are sent to the login page, sign in with a dummy account, reject a wrong password, create and delete rate alerts, and mark notifications as read one at a time or all at once, checking that the unread badge in the navigation bar updates. They answer every API request with dummy data, so they need neither the backend nor the database. From the `frontend` folder, install the browser once, then run the tests:
 
 ```bash
 npx playwright install chromium
@@ -427,6 +427,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] Public rate endpoints are cached on Vercel's CDN for a few minutes
   - [x] The API client uses the browser's fetch instead of Axios, so every page downloads about 21 kB less (gzip)
   - [x] An end-to-end test checks that the CSV export downloads the selected range
+  - [x] End-to-end tests check that marking notifications as read updates the unread badge
 
 ---
 
