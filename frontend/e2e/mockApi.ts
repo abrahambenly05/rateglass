@@ -10,6 +10,7 @@ import type {
   LatestRate,
   LatestRatesResponse,
   LoginInput,
+  ProfileUpdateInput,
   RateAlert,
   RateHistoryResponse,
   ReadAllResult,
@@ -129,7 +130,8 @@ type MockOptions = {
 
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
 export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
-  // Each test gets its own lists, so tests never see each other's data.
+  // Each test gets its own copies, so tests never see each other's data.
+  const user: User = { ...DEMO_USER };
   const alerts: RateAlert[] = [...(options.alerts ?? [])];
   let nextAlertId = alerts.length + 1;
   const favorites: Favorite[] = [...(options.favorites ?? [])];
@@ -161,11 +163,11 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }
     if (method === "POST" && path === "/auth/login") {
       const input = request.postDataJSON() as LoginInput;
-      if (input.email === DEMO_USER.email && input.password === DEMO_PASSWORD) {
+      if (input.email === user.email && input.password === DEMO_PASSWORD) {
         const session: TokenResponse = {
           access_token: DEMO_TOKEN,
           token_type: "bearer",
-          user: DEMO_USER,
+          user,
         };
         return reply(route, session);
       }
@@ -179,7 +181,12 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }
 
     if (method === "GET" && path === "/auth/me") {
-      return reply(route, DEMO_USER);
+      return reply(route, user);
+    }
+    if (method === "PATCH" && path === "/auth/me") {
+      const changes = request.postDataJSON() as ProfileUpdateInput;
+      Object.assign(user, changes);
+      return reply(route, user);
     }
 
     if (method === "GET" && path === "/favorites") {
