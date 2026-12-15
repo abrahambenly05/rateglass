@@ -5,6 +5,8 @@ import type {
   AlertInput,
   AppNotification,
   Currency,
+  Favorite,
+  FavoriteInput,
   LatestRate,
   LatestRatesResponse,
   LoginInput,
@@ -119,15 +121,19 @@ function reply(route: Route, json: unknown, status = 200) {
 type MockOptions = {
   /** Alerts the signed-in user already has when the test starts */
   alerts?: RateAlert[];
+  /** Favorites the signed-in user already has when the test starts */
+  favorites?: Favorite[];
   /** Notifications the signed-in user already has when the test starts */
   notifications?: AppNotification[];
 };
 
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
 export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
-  // Each test gets its own list, so tests never see each other's alerts.
+  // Each test gets its own lists, so tests never see each other's data.
   const alerts: RateAlert[] = [...(options.alerts ?? [])];
   let nextAlertId = alerts.length + 1;
+  const favorites: Favorite[] = [...(options.favorites ?? [])];
+  let nextFavoriteId = favorites.length + 1;
   // Copies, because marking a notification as read changes it.
   const notifications: AppNotification[] = (options.notifications ?? []).map((item) => ({
     ...item,
@@ -175,9 +181,36 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     if (method === "GET" && path === "/auth/me") {
       return reply(route, DEMO_USER);
     }
+
     if (method === "GET" && path === "/favorites") {
-      return reply(route, []);
+      return reply(route, favorites);
     }
+    if (method === "POST" && path === "/favorites") {
+      const input = request.postDataJSON() as FavoriteInput;
+      const quote = input.quote ?? "IDR";
+      if (favorites.some((item) => item.base === input.base && item.quote === quote)) {
+        return reply(route, { detail: "This pair is already in your favorites." }, 409);
+      }
+      const favorite: Favorite = {
+        id: nextFavoriteId++,
+        base: input.base,
+        quote,
+        created_at: new Date().toISOString(),
+      };
+      favorites.push(favorite);
+      return reply(route, favorite, 201);
+    }
+
+    const favoritePath = path.match(/^\/favorites\/(\d+)$/);
+    if (method === "DELETE" && favoritePath) {
+      const index = favorites.findIndex((item) => item.id === Number(favoritePath[1]));
+      if (index === -1) {
+        return reply(route, { detail: "Favorite not found." }, 404);
+      }
+      favorites.splice(index, 1);
+      return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    }
+
     if (method === "GET" && path === "/notifications") {
       return reply(route, notifications);
     }
