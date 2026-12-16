@@ -2,6 +2,8 @@ import type { Page, Route } from "@playwright/test";
 
 import { MOCK_API_URL } from "../playwright.config";
 import type {
+  AdminCurrency,
+  AdminOverview,
   AlertInput,
   AppNotification,
   Currency,
@@ -15,6 +17,7 @@ import type {
   RateHistoryResponse,
   ReadAllResult,
   RegisterInput,
+  SyncLog,
   TokenResponse,
   UnreadCount,
   User,
@@ -62,6 +65,33 @@ const RATES: Record<string, Record<string, [number, number]>> = {
     CNY: [2260, 2255],
   },
 };
+
+const PROVIDERS = [
+  { code: "BI", name: "Bank Indonesia" },
+  { code: "ECB", name: "European Central Bank" },
+];
+
+// Dummy sync history for the admin panel, newest first.
+const SYNC_LOGS: SyncLog[] = [
+  {
+    id: 2,
+    provider_code: "ECB",
+    started_at: "2026-11-30T16:33:00Z",
+    finished_at: "2026-11-30T16:33:09Z",
+    status: "success",
+    rows_saved: 95,
+    message: "Not published: SAR",
+  },
+  {
+    id: 1,
+    provider_code: "BI",
+    started_at: "2026-11-30T16:33:00Z",
+    finished_at: "2026-11-30T16:33:11Z",
+    status: "success",
+    rows_saved: 114,
+    message: "Not published: INR",
+  },
+];
 
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",
@@ -116,11 +146,39 @@ function rateHistory(params: URLSearchParams): RateHistoryResponse {
   };
 }
 
+function adminOverview(): AdminOverview {
+  return {
+    last_sync: SYNC_LOGS[0],
+    providers: PROVIDERS.map((provider) => {
+      const log = SYNC_LOGS.find((item) => item.provider_code === provider.code);
+      return {
+        ...provider,
+        last_status: log?.status ?? null,
+        last_finished_at: log?.finished_at ?? null,
+      };
+    }),
+    rates_stored: 12345,
+    active_alerts: 0,
+    users: 2,
+  };
+}
+
+function adminCurrencies(): AdminCurrency[] {
+  return CURRENCIES.map((currency) => ({
+    code: currency.code,
+    name: currency.name,
+    is_active: true,
+    providers: currency.code === "IDR" ? [] : PROVIDERS.map((provider) => provider.code),
+  }));
+}
+
 function reply(route: Route, json: unknown, status = 200) {
   return route.fulfill({ status, json, headers: CORS_HEADERS });
 }
 
 type MockOptions = {
+  /** Make the signed-in user an admin */
+  admin?: boolean;
   /** Alerts the signed-in user already has when the test starts */
   alerts?: RateAlert[];
   /** Favorites the signed-in user already has when the test starts */
@@ -132,7 +190,7 @@ type MockOptions = {
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
 export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
   // Each test gets its own copies, so tests never see each other's data.
-  const user: User = { ...DEMO_USER };
+  const user: User = { ...DEMO_USER, is_admin: options.admin ?? false };
   const alerts: RateAlert[] = [...(options.alerts ?? [])];
   let nextAlertId = alerts.length + 1;
   const favorites: Favorite[] = [...(options.favorites ?? [])];
@@ -204,6 +262,25 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
       const changes = request.postDataJSON() as ProfileUpdateInput;
       Object.assign(user, changes);
       return reply(route, user);
+    }
+
+    // Like the real API, the admin endpoints need an admin account.
+    if (path.startsWith("/admin/")) {
+      if (!user.is_admin) {
+        return reply(route, { detail: "Admin access required." }, 403);
+      }
+      if (method === "GET" && path === "/admin/overview") {
+        return reply(route, adminOverview());
+      }
+      if (method === "GET" && path === "/admin/sync-logs") {
+        const provider = url.searchParams.get("provider");
+        const limit = Number(url.searchParams.get("limit") ?? 50);
+        const logs = SYNC_LOGS.filter((log) => !provider || log.provider_code === provider);
+        return reply(route, logs.slice(0, limit));
+      }
+      if (method === "GET" && path === "/admin/currencies") {
+        return reply(route, adminCurrencies());
+      }
     }
 
     if (method === "GET" && path === "/favorites") {
