@@ -14,6 +14,7 @@ import type {
   RateAlert,
   RateHistoryResponse,
   ReadAllResult,
+  RegisterInput,
   TokenResponse,
   UnreadCount,
   User,
@@ -172,6 +173,22 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
         return reply(route, session);
       }
       return reply(route, { detail: "Incorrect email or password." }, 401);
+    }
+    if (method === "POST" && path === "/auth/register") {
+      const input = request.postDataJSON() as RegisterInput;
+      if (input.email.toLowerCase() === user.email) {
+        return reply(route, { detail: "Email is already registered." }, 409);
+      }
+      // The mock keeps one account per test, so the new account takes the demo user's place.
+      Object.assign(user, {
+        id: 2,
+        email: input.email.toLowerCase(),
+        full_name: input.full_name,
+        default_provider: "BI",
+        created_at: new Date().toISOString(),
+      });
+      const session: TokenResponse = { access_token: DEMO_TOKEN, token_type: "bearer", user };
+      return reply(route, session, 201);
     }
 
     // Like the real API, everything below needs a signed-in user.
