@@ -267,7 +267,15 @@ export function CurrenciesPage() {
                     </td>
                     <td className="py-3.5 text-right text-base font-bold">
                       {row.latest ? (
-                        formatNumber(row.latest.rate)
+                        <>
+                          {formatNumber(row.latest.rate)}
+                          {/* A source can skip a currency for a day; say which day this rate is from. */}
+                          {latestDate && row.latest.rate_date < latestDate && (
+                            <span className="block text-xs font-normal text-muted">
+                              Rate of {formatDate(row.latest.rate_date)}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <span className="text-sm font-normal text-muted">Not published</span>
                       )}
