@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { MOCK_API_URL } from "../playwright.config";
 import type {
+  AccountDeleteInput,
   AdminCurrency,
   AdminOverview,
   AlertInput,
@@ -12,6 +13,7 @@ import type {
   LatestRate,
   LatestRatesResponse,
   LoginInput,
+  PasswordChangeInput,
   ProfileUpdateInput,
   RateAlert,
   RateHistoryResponse,
@@ -191,6 +193,8 @@ type MockOptions = {
 export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
   // Each test gets its own copies, so tests never see each other's data.
   const user: User = { ...DEMO_USER, is_admin: options.admin ?? false };
+  let password = DEMO_PASSWORD;
+  let deleted = false;
   const alerts: RateAlert[] = [...(options.alerts ?? [])];
   let nextAlertId = alerts.length + 1;
   const favorites: Favorite[] = [...(options.favorites ?? [])];
@@ -222,7 +226,7 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }
     if (method === "POST" && path === "/auth/login") {
       const input = request.postDataJSON() as LoginInput;
-      if (input.email === user.email && input.password === DEMO_PASSWORD) {
+      if (!deleted && input.email === user.email && input.password === password) {
         const session: TokenResponse = {
           access_token: DEMO_TOKEN,
           token_type: "bearer",
@@ -234,7 +238,7 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }
     if (method === "POST" && path === "/auth/register") {
       const input = request.postDataJSON() as RegisterInput;
-      if (input.email.toLowerCase() === user.email) {
+      if (!deleted && input.email.toLowerCase() === user.email) {
         return reply(route, { detail: "Email is already registered." }, 409);
       }
       // The mock keeps one account per test, so the new account takes the demo user's place.
@@ -245,13 +249,15 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
         default_provider: "BI",
         created_at: new Date().toISOString(),
       });
+      password = input.password;
+      deleted = false;
       const session: TokenResponse = { access_token: DEMO_TOKEN, token_type: "bearer", user };
       return reply(route, session, 201);
     }
 
-    // Like the real API, everything below needs a signed-in user.
+    // Like the real API, everything below needs a signed-in user whose account still exists.
     const headers = await request.allHeaders();
-    if (headers.authorization !== `Bearer ${DEMO_TOKEN}`) {
+    if (deleted || headers.authorization !== `Bearer ${DEMO_TOKEN}`) {
       return reply(route, { detail: "Not authenticated." }, 401);
     }
 
@@ -262,6 +268,22 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
       const changes = request.postDataJSON() as ProfileUpdateInput;
       Object.assign(user, changes);
       return reply(route, user);
+    }
+    if (method === "POST" && path === "/auth/me/password") {
+      const input = request.postDataJSON() as PasswordChangeInput;
+      if (input.current_password !== password) {
+        return reply(route, { detail: "Current password is incorrect." }, 400);
+      }
+      password = input.new_password;
+      return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    }
+    if (method === "DELETE" && path === "/auth/me") {
+      const input = request.postDataJSON() as AccountDeleteInput;
+      if (input.password !== password) {
+        return reply(route, { detail: "Password is incorrect." }, 400);
+      }
+      deleted = true;
+      return route.fulfill({ status: 204, headers: CORS_HEADERS });
     }
 
     // Like the real API, the admin endpoints need an admin account.
