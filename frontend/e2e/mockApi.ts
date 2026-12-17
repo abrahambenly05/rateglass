@@ -105,14 +105,17 @@ function percent(rate: number, previous: number): number {
   return Number((((rate - previous) / previous) * 100).toFixed(4));
 }
 
-function latestRates(provider: string): LatestRatesResponse {
+function latestRates(
+  provider: string,
+  rateDates: Record<string, string> = {},
+): LatestRatesResponse {
   const rates: LatestRate[] = Object.entries(RATES[provider] ?? {}).map(
     ([base, [rate, previous]]) => ({
       provider,
       base,
       quote: "IDR",
       rate,
-      rate_date: LATEST_DATE,
+      rate_date: rateDates[base] ?? LATEST_DATE,
       previous_rate: previous,
       change: rate - previous,
       change_percent: percent(rate, previous),
@@ -187,6 +190,8 @@ type MockOptions = {
   favorites?: Favorite[];
   /** Notifications the signed-in user already has when the test starts */
   notifications?: AppNotification[];
+  /** Older publication dates for some currencies, e.g. { JPY: "2026-11-27" } */
+  rateDates?: Record<string, string>;
 };
 
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
@@ -219,7 +224,8 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
       return reply(route, CURRENCIES);
     }
     if (method === "GET" && path === "/rates/latest") {
-      return reply(route, latestRates(url.searchParams.get("provider") ?? "BI"));
+      const provider = url.searchParams.get("provider") ?? "BI";
+      return reply(route, latestRates(provider, options.rateDates));
     }
     if (method === "GET" && path === "/rates/history") {
       return reply(route, rateHistory(url.searchParams));
