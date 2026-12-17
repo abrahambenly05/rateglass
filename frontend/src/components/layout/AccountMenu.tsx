@@ -85,7 +85,6 @@ export function AccountMenu({ className = "flex items-center gap-3" }: AccountMe
       </NavLink>
       <NavLink
         to="/dashboard"
-        aria-label="My dashboard"
         className={({ isActive }) =>
           `flex items-center gap-2.5 rounded-lg py-1 pr-3 pl-1 transition-colors ${
             isActive ? "bg-soft" : "hover:bg-soft"
@@ -94,7 +93,9 @@ export function AccountMenu({ className = "flex items-center gap-3" }: AccountMe
       >
         {({ isActive }) => (
           <>
+            {/* The initials work like a profile picture, so the link takes its name from its text. */}
             <span
+              aria-hidden="true"
               className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-primary-dark ${
                 isActive ? "bg-surface" : "bg-soft"
               }`}
@@ -103,7 +104,8 @@ export function AccountMenu({ className = "flex items-center gap-3" }: AccountMe
             </span>
             <span className="hidden text-sm font-semibold sm:inline xl:hidden">
               {user.full_name}
-            </span>
+            </span>{" "}
+            <span className="sr-only">My dashboard</span>
           </>
         )}
       </NavLink>

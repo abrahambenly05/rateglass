@@ -128,8 +128,6 @@ function CurrencySection() {
               ) : (
                 <button
                   type="button"
-                  aria-pressed={currency.is_active}
-                  aria-label={`${currency.is_active ? "Pause" : "Track"} ${currency.code}`}
                   disabled={updatingCode === currency.code}
                   onClick={() => void toggle(currency.code, currency.is_active)}
                   className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${
@@ -139,6 +137,10 @@ function CurrencySection() {
                   }`}
                 >
                   {currency.is_active ? "Tracked" : "Paused"}
+                  {/* The name starts with the visible text, so voice control users can say it. */}
+                  <span className="sr-only">
+                    {` ${currency.code}, click to ${currency.is_active ? "pause" : "track"}`}
+                  </span>
                 </button>
               )}
             </li>
