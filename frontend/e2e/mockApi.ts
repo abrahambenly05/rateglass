@@ -17,6 +17,7 @@ import type {
   ProfileUpdateInput,
   RateAlert,
   RateHistoryResponse,
+  RateProvider,
   ReadAllResult,
   RegisterInput,
   SyncLog,
@@ -184,6 +185,8 @@ function reply(route: Route, json: unknown, status = 200) {
 type MockOptions = {
   /** Make the signed-in user an admin */
   admin?: boolean;
+  /** The signed-in user's default rate source (Bank Indonesia if not set) */
+  defaultProvider?: RateProvider;
   /** Alerts the signed-in user already has when the test starts */
   alerts?: RateAlert[];
   /** Favorites the signed-in user already has when the test starts */
@@ -197,7 +200,11 @@ type MockOptions = {
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
 export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
   // Each test gets its own copies, so tests never see each other's data.
-  const user: User = { ...DEMO_USER, is_admin: options.admin ?? false };
+  const user: User = {
+    ...DEMO_USER,
+    is_admin: options.admin ?? false,
+    default_provider: options.defaultProvider ?? DEMO_USER.default_provider,
+  };
   let password = DEMO_PASSWORD;
   let deleted = false;
   const alerts: RateAlert[] = [...(options.alerts ?? [])];
