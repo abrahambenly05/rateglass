@@ -5,6 +5,7 @@ import { ChangeBadge } from "../components/ui/ChangeBadge";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
+import { useRateProvider } from "../hooks/useRateProvider";
 import { useLatestRates } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
 import { formatDate, formatNumber } from "../lib/format";
@@ -64,8 +65,8 @@ function SortHeader({ label, sortKey, sort, onSort, align = "left" }: SortHeader
 }
 
 export function CurrenciesPage() {
-  const [params, setParams] = useSearchParams();
-  const provider = params.get("provider") === "ECB" ? "ECB" : "BI";
+  const [, setParams] = useSearchParams();
+  const { provider, isReady } = useRateProvider();
   const providerName = PROVIDERS.find((item) => item.code === provider)?.name;
 
   const [search, setSearch] = useState("");
@@ -73,7 +74,7 @@ export function CurrenciesPage() {
   const [sort, setSort] = useState<SortState>({ key: "code", direction: "asc" });
 
   const currenciesQuery = useCurrencies();
-  const ratesQuery = useLatestRates(provider);
+  const ratesQuery = useLatestRates(provider, { enabled: isReady });
 
   const allRows = useMemo<Row[]>(() => {
     const rateByCode = new Map((ratesQuery.data?.rates ?? []).map((rate) => [rate.base, rate]));
