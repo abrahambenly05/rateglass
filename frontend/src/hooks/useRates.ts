@@ -12,8 +12,13 @@ export function latestRatesQuery(provider = "BI") {
   });
 }
 
-export function useLatestRates(provider = "BI") {
-  return useQuery({ ...latestRatesQuery(provider), placeholderData: keepPreviousData });
+type LatestRatesOptions = {
+  /** Set to false to wait, e.g. until the page knows which source to show */
+  enabled?: boolean;
+};
+
+export function useLatestRates(provider = "BI", { enabled }: LatestRatesOptions = {}) {
+  return useQuery({ ...latestRatesQuery(provider), placeholderData: keepPreviousData, enabled });
 }
 
 type RateHistoryParams = {

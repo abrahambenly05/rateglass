@@ -7,6 +7,7 @@ import { RangeCards } from "../components/converter/RangeCards";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
+import { useRateProvider } from "../hooks/useRateProvider";
 import { useLatestRates } from "../hooks/useRates";
 import { buildRateMap, convert, HOME_CURRENCY } from "../lib/convert";
 import { formatDate, formatNumber, parseDecimal } from "../lib/format";
@@ -18,10 +19,10 @@ const PROVIDERS = [
 
 export function ConverterPage() {
   const [params, setParams] = useSearchParams();
-  const provider = params.get("provider") === "ECB" ? "ECB" : "BI";
+  const { provider, isReady } = useRateProvider();
 
   const currenciesQuery = useCurrencies();
-  const ratesQuery = useLatestRates(provider);
+  const ratesQuery = useLatestRates(provider, { enabled: isReady });
 
   const currencies = currenciesQuery.data ?? [];
   const codes = currencies.map((currency) => currency.code);
