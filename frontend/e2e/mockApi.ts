@@ -5,6 +5,7 @@ import type {
   AccountDeleteInput,
   AdminCurrency,
   AdminOverview,
+  AlertChanges,
   AlertInput,
   AppNotification,
   Currency,
@@ -207,7 +208,8 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
   };
   let password = DEMO_PASSWORD;
   let deleted = false;
-  const alerts: RateAlert[] = [...(options.alerts ?? [])];
+  // Copies, because editing or re-arming an alert changes it.
+  const alerts: RateAlert[] = (options.alerts ?? []).map((item) => ({ ...item }));
   let nextAlertId = alerts.length + 1;
   const favorites: Favorite[] = [...(options.favorites ?? [])];
   let nextFavoriteId = favorites.length + 1;
@@ -392,6 +394,16 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }
 
     const alertPath = path.match(/^\/alerts\/(\d+)$/);
+    if (method === "PATCH" && alertPath) {
+      const alert = alerts.find((item) => item.id === Number(alertPath[1]));
+      if (!alert) {
+        return reply(route, { detail: "Alert not found." }, 404);
+      }
+      const changes = request.postDataJSON() as AlertChanges;
+      // Like the real API, saving an alert also re-arms it, so it can trigger again.
+      Object.assign(alert, changes, { triggered_at: null, triggered_rate: null });
+      return reply(route, alert);
+    }
     if (method === "DELETE" && alertPath) {
       const index = alerts.findIndex((alert) => alert.id === Number(alertPath[1]));
       if (index === -1) {
