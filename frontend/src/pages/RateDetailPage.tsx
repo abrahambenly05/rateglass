@@ -8,11 +8,12 @@ import { ChangeBadge } from "../components/ui/ChangeBadge";
 import { ErrorState } from "../components/ui/ErrorState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useCurrencies } from "../hooks/useCurrencies";
+import { useRateProvider } from "../hooks/useRateProvider";
 import { useLatestRates, useRateHistory } from "../hooks/useRates";
 import { HOME_CURRENCY } from "../lib/convert";
 import { downloadCsv, historyCsvFilename, historyToCsv } from "../lib/csv";
 import { daysAgo, formatDate, formatNumber, formatPercent } from "../lib/format";
-import { DEFAULT_RANGE_DAYS, providerFromSearch } from "./rateDetailLoader";
+import { DEFAULT_RANGE_DAYS } from "./rateDetailLoader";
 
 const PROVIDERS = [
   { code: "BI", name: "Bank Indonesia" },
@@ -39,17 +40,20 @@ export function RateDetailPage() {
   const { base = "USD" } = useParams();
   const code = base.toUpperCase();
 
-  const [params, setParams] = useSearchParams();
-  const provider = providerFromSearch(params);
+  const [, setParams] = useSearchParams();
+  const { provider, isReady } = useRateProvider();
   const [range, setRange] = useState(RANGES[1]);
 
   const currenciesQuery = useCurrencies();
-  const latestQuery = useLatestRates(provider);
-  const historyQuery = useRateHistory({
-    base: code,
-    provider,
-    start: range.days === null ? EARLIEST_DATE : daysAgo(range.days),
-  });
+  const latestQuery = useLatestRates(provider, { enabled: isReady });
+  const historyQuery = useRateHistory(
+    {
+      base: code,
+      provider,
+      start: range.days === null ? EARLIEST_DATE : daysAgo(range.days),
+    },
+    { enabled: isReady },
+  );
 
   const currency = currenciesQuery.data?.find((item) => item.code === code);
   const latest = latestQuery.data?.rates.find((rate) => rate.base === code);
