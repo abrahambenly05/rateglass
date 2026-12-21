@@ -24,6 +24,7 @@ QUOTE_CURRENCY = "IDR"
 CHUNK_SIZE = 1000
 # A "running" log older than this is treated as a crashed sync, not a running one.
 SYNC_TIMEOUT = timedelta(minutes=15)
+STALE_SYNC_MESSAGE = "Stopped before finishing"
 # A sync without a start date reads this many days back instead of only the newest date.
 # A source can publish more than one day between two syncs, and a scheduled sync can be
 # skipped; reading a week back saves those days too. Stored rates are updated, not duplicated.
@@ -42,6 +43,24 @@ def is_sync_running(db: Session) -> bool:
         select(SyncLog.id).where(SyncLog.status == "running", SyncLog.started_at >= cutoff).limit(1)
     )
     return running is not None
+
+
+def close_stale_syncs(db: Session) -> int:
+    """Mark "running" logs older than SYNC_TIMEOUT as failed, and return how many there were.
+
+    A sync that is stopped from outside, e.g. when a serverless function reaches its time
+    limit, never gets to finish its log. Without this, the log would show it as running forever.
+    The finish time stays empty, because the moment it stopped is not known.
+    """
+    cutoff = datetime.now(UTC) - SYNC_TIMEOUT
+    stale = db.scalars(
+        select(SyncLog).where(SyncLog.status == "running", SyncLog.started_at < cutoff)
+    ).all()
+    for log in stale:
+        log.status = "failed"
+        log.message = STALE_SYNC_MESSAGE
+    db.commit()
+    return len(stale)
 
 
 def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]) -> int:
@@ -149,6 +168,11 @@ def sync_provider(
 def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog]:
     logs: list[SyncLog] = []
     with SessionLocal() as db, FrankfurterClient() as client:
+        # Every way of starting a sync comes through here, so old unfinished logs are closed first.
+        closed = close_stale_syncs(db)
+        if closed:
+            logger.warning("Marked %d unfinished sync log(s) as failed", closed)
+
         provider_codes = db.scalars(select(Provider.code).order_by(Provider.code)).all()
         for provider_code in provider_codes:
             log = sync_provider(db, client, provider_code, start, end)
