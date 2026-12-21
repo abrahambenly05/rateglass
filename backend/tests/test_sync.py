@@ -1,13 +1,21 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.jobs.sync import default_start, sync_provider
-from app.models import ExchangeRate
+from app.jobs import sync as sync_module
+from app.jobs.sync import (
+    STALE_SYNC_MESSAGE,
+    close_stale_syncs,
+    default_start,
+    is_sync_running,
+    run_sync,
+    sync_provider,
+)
+from app.models import ExchangeRate, SyncLog
 from app.services.frankfurter import (
     FrankfurterClient,
     FrankfurterError,
@@ -28,6 +36,12 @@ class FakeClient:
         # The start date of every request, to check which days a sync asks for.
         self.starts: list[date | None] = []
 
+    def __enter__(self) -> "FakeClient":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
     def fetch_rates(self, provider, base, quotes=None, start=None, end=None) -> list[RateRecord]:
         self.starts.append(start)
         if base in self.errors:
@@ -37,6 +51,15 @@ class FakeClient:
 
 def stored_rates(db: Session) -> int:
     return db.scalar(select(func.count()).select_from(ExchangeRate)) or 0
+
+
+def running_log(provider_code: str, started_ago: timedelta) -> SyncLog:
+    """A sync log that was started some time ago and never finished."""
+    return SyncLog(
+        provider_code=provider_code,
+        status="running",
+        started_at=datetime.now(UTC) - started_ago,
+    )
 
 
 def test_sync_saves_every_currency(db_session: Session) -> None:
@@ -109,6 +132,56 @@ def test_reading_the_same_days_again_does_not_duplicate_rates(db_session: Sessio
     sync_provider(db_session, FakeClient(), "BI")
 
     assert stored_rates(db_session) == 3
+
+
+def test_close_stale_syncs_fails_only_old_running_logs(db_session: Session) -> None:
+    stale = running_log("BI", timedelta(hours=10))
+    recent = running_log("ECB", timedelta(minutes=5))
+    finished = SyncLog(
+        provider_code="BI",
+        status="success",
+        started_at=datetime.now(UTC) - timedelta(hours=10),
+        finished_at=datetime.now(UTC) - timedelta(hours=10),
+        rows_saved=14,
+    )
+    db_session.add_all([stale, recent, finished])
+    db_session.commit()
+
+    assert close_stale_syncs(db_session) == 1
+
+    for log in (stale, recent, finished):
+        db_session.refresh(log)
+    assert stale.status == "failed"
+    assert stale.message == STALE_SYNC_MESSAGE
+    # The moment it stopped is not known, so no finish time is made up.
+    assert stale.finished_at is None
+    # A sync that started a few minutes ago may still be working.
+    assert recent.status == "running"
+    assert is_sync_running(db_session)
+    assert finished.status == "success"
+
+
+def test_run_sync_closes_a_sync_that_never_finished(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stale = running_log("BI", timedelta(hours=10))
+    db_session.add(stale)
+    db_session.commit()
+    # The test database and a fake client, so the sync never calls the internet.
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", FakeClient)
+
+    logs = run_sync()
+
+    assert [(log.provider_code, log.status) for log in logs] == [
+        ("BI", "success"),
+        ("ECB", "success"),
+    ]
+    db_session.refresh(stale)
+    assert stale.status == "failed"
+    assert stale.message == STALE_SYNC_MESSAGE
 
 
 def _client_answering(status_code: int, message: str) -> FrankfurterClient:
