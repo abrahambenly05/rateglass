@@ -5,6 +5,7 @@ import { latestRatesQuery } from "../hooks/useRates";
 import { api } from "../lib/api";
 import { daysAgo } from "../lib/format";
 import { queryClient } from "../lib/queryClient";
+import { clearToken, setToken } from "../lib/token";
 import { rateDetailLoader } from "./rateDetailLoader";
 
 vi.mock("../lib/api", () => ({
@@ -18,6 +19,7 @@ function load(url: string, base: string) {
 afterEach(() => {
   queryClient.clear();
   vi.mocked(api.get).mockClear();
+  clearToken();
 });
 
 describe("rateDetailLoader", () => {
@@ -38,7 +40,7 @@ describe("rateDetailLoader", () => {
     });
   });
 
-  it("uses Bank Indonesia when the URL asks for any other source", async () => {
+  it("uses Bank Indonesia for a visitor when the URL names no known source", async () => {
     load("http://localhost/rates/eur?provider=xyz", "eur");
 
     await vi.waitFor(() => {
@@ -46,6 +48,28 @@ describe("rateDetailLoader", () => {
       expect(api.get).toHaveBeenCalledWith("/rates/history", {
         params: { base: "EUR", start: daysAgo(30), end: undefined, provider: "BI" },
       });
+    });
+  });
+
+  it("leaves the rates to the page when a signed-in user's URL names no source", async () => {
+    setToken("dummy-token");
+
+    load("http://localhost/rates/usd", "usd");
+
+    await vi.waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith("/currencies");
+    });
+    expect(api.get).not.toHaveBeenCalledWith("/rates/latest", expect.anything());
+    expect(api.get).not.toHaveBeenCalledWith("/rates/history", expect.anything());
+  });
+
+  it("still fetches early for a signed-in user when the URL names a source", async () => {
+    setToken("dummy-token");
+
+    load("http://localhost/rates/usd?provider=BI", "usd");
+
+    await vi.waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith("/rates/latest", { params: { provider: "BI" } });
     });
   });
 });

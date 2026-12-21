@@ -3,6 +3,11 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import { api } from "../lib/api";
 import type { LatestRatesResponse, RateHistoryResponse } from "../lib/types";
 
+type WaitOptions = {
+  /** Set to false to wait, e.g. until the page knows which source to show */
+  enabled?: boolean;
+};
+
 /** The latest rates query, shared by the hook and by route loaders that fetch it early. */
 export function latestRatesQuery(provider = "BI") {
   return queryOptions({
@@ -12,12 +17,7 @@ export function latestRatesQuery(provider = "BI") {
   });
 }
 
-type LatestRatesOptions = {
-  /** Set to false to wait, e.g. until the page knows which source to show */
-  enabled?: boolean;
-};
-
-export function useLatestRates(provider = "BI", { enabled }: LatestRatesOptions = {}) {
+export function useLatestRates(provider = "BI", { enabled }: WaitOptions = {}) {
   return useQuery({ ...latestRatesQuery(provider), placeholderData: keepPreviousData, enabled });
 }
 
@@ -41,6 +41,6 @@ export function rateHistoryQuery({ base, start, end, provider = "BI" }: RateHist
   });
 }
 
-export function useRateHistory(params: RateHistoryParams) {
-  return useQuery({ ...rateHistoryQuery(params), placeholderData: keepPreviousData });
+export function useRateHistory(params: RateHistoryParams, { enabled }: WaitOptions = {}) {
+  return useQuery({ ...rateHistoryQuery(params), placeholderData: keepPreviousData, enabled });
 }
