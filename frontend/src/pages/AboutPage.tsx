@@ -16,8 +16,9 @@ const SOURCES = [
 
 const STEPS = [
   {
-    title: "Daily sync",
-    description: "A sync job fetches the latest rates from both sources and saves them.",
+    title: "Scheduled sync",
+    description:
+      "Twice every weekday, a sync job fetches the latest rates from both sources and saves them.",
   },
   {
     title: "Stored history",
@@ -72,7 +73,7 @@ const FAQS: { question: string; answer: ReactNode }[] = [
   {
     question: "How do rate alerts work?",
     answer:
-      "Set a target for a currency pair and choose above or below. Alerts are checked once a day, right after new rates are saved, and you get a notification when a target is reached.",
+      "Set a target for a currency pair and choose above or below. Alerts are checked twice every weekday, right after the latest rates are saved, and you get a notification when a target is reached.",
   },
   {
     question: "Can I buy or send money with RateGlass?",
