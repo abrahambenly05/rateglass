@@ -271,7 +271,9 @@ Remove the variable afterwards (PowerShell: `Remove-Item env:DATABASE_URL`, macO
 
 Vercel Cron Jobs call `GET /cron/sync` at 12:30 and 23:30 WIB on weekdays (`30 5 * * 1-5` and `30 16 * * 1-5`, in UTC), as set in `backend/vercel.json`. On the Hobby plan each job runs once a day and may start up to an hour late. The endpoint only runs when the request carries `CRON_SECRET`, and it skips the run if another sync is still going. A sync that started more than 15 minutes ago and never finished, for example because the function was stopped, no longer counts as running, and the next sync marks it as failed with the message "Stopped before finishing".
 
-The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
+Vercel stops a function after 300 seconds on the Hobby plan, so a sync gives each provider at most 90 seconds to ask for rates. When a provider reaches that limit, the rates it already returned are saved, the sync log lists the currencies that were not requested, and the sync continues with the next provider. The next sync fills in the missing rates, because it reads the last 7 days. A sync started from the command line has no time limit.
+
+The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. It runs the sync from the command line, so the 90-second limit does not apply. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
 
 ---
 
@@ -440,6 +442,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] End-to-end tests check that editing an alert and re-arming a triggered one work from start to finish
   - [x] A sync that stops before it finishes is marked as failed by the next sync, instead of showing as running forever
   - [x] The rate detail page also starts on the signed-in user's default rate source, and still loads its data early for visitors and for links that name a source
+  - [x] A slow source can no longer use up the whole sync: each provider has a time limit, and the rates that arrived in time are saved
 
 ---
 
