@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.jobs import sync as sync_module
 from app.jobs.sync import (
+    PROVIDER_TIME_LIMIT,
     STALE_SYNC_MESSAGE,
     close_stale_syncs,
     default_start,
@@ -28,11 +29,29 @@ RATE_DATE = date(2026, 11, 25)
 DUMMY_RATES = {"EUR": Decimal("18000"), "JPY": Decimal("105"), "USD": Decimal("16000")}
 
 
-class FakeClient:
-    """Answers like FrankfurterClient, without calling the internet."""
+class FakeClock:
+    """A clock that only moves when a test moves it, so no test has to wait."""
 
-    def __init__(self, errors: dict[str, FrankfurterError] | None = None) -> None:
+    def __init__(self) -> None:
+        self.seconds = 0.0
+
+    def __call__(self) -> float:
+        return self.seconds
+
+
+class FakeClient:
+    """Answers like FrankfurterClient, without calling the internet.
+
+    With a clock, every request takes 60 seconds on that clock.
+    """
+
+    def __init__(
+        self,
+        errors: dict[str, FrankfurterError] | None = None,
+        clock: FakeClock | None = None,
+    ) -> None:
         self.errors = errors or {}
+        self.clock = clock
         # The start date of every request, to check which days a sync asks for.
         self.starts: list[date | None] = []
 
@@ -44,9 +63,18 @@ class FakeClient:
 
     def fetch_rates(self, provider, base, quotes=None, start=None, end=None) -> list[RateRecord]:
         self.starts.append(start)
+        if self.clock is not None:
+            self.clock.seconds += 60
         if base in self.errors:
             raise self.errors[base]
         return [RateRecord(rate_date=RATE_DATE, base=base, quote="IDR", rate=DUMMY_RATES[base])]
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    fake_clock = FakeClock()
+    monkeypatch.setattr(sync_module, "monotonic", fake_clock)
+    return fake_clock
 
 
 def stored_rates(db: Session) -> int:
@@ -182,6 +210,75 @@ def test_run_sync_closes_a_sync_that_never_finished(
     db_session.refresh(stale)
     assert stale.status == "failed"
     assert stale.message == STALE_SYNC_MESSAGE
+
+
+def test_sync_stops_at_the_time_limit_and_keeps_what_it_has(
+    db_session: Session, clock: FakeClock
+) -> None:
+    # EUR starts at 0 seconds and JPY at 60. USD would start at 120, after the 90-second limit.
+    log = sync_provider(db_session, FakeClient(clock=clock), "BI", time_limit=timedelta(seconds=90))
+
+    assert log.status == "partial"
+    assert log.rows_saved == 2
+    assert log.message == "Time limit reached before: USD"
+    assert log.finished_at is not None
+    assert stored_rates(db_session) == 2
+
+
+def test_sync_fails_when_the_time_runs_out_before_any_rate_is_saved(
+    db_session: Session, clock: FakeClock
+) -> None:
+    unreachable = FrankfurterError("Frankfurter API is unreachable")
+    client = FakeClient({"EUR": unreachable, "JPY": unreachable}, clock=clock)
+
+    log = sync_provider(db_session, client, "BI", time_limit=timedelta(seconds=90))
+
+    assert log.status == "failed"
+    assert log.rows_saved == 0
+    assert log.message == "Skipped: EUR, JPY. Time limit reached before: USD"
+
+
+def test_a_slow_provider_does_not_use_up_the_time_of_the_next_one(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    clock: FakeClock,
+) -> None:
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", lambda: FakeClient(clock=clock))
+
+    logs = run_sync(time_limit=timedelta(seconds=90))
+
+    assert [(log.provider_code, log.status, log.rows_saved) for log in logs] == [
+        ("BI", "partial", 2),
+        ("ECB", "partial", 2),
+    ]
+
+
+def test_command_line_sync_has_no_time_limit(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    clock: FakeClock,
+) -> None:
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", lambda: FakeClient(clock=clock))
+    monkeypatch.setattr("sys.argv", ["sync"])
+
+    sync_module.main()
+
+    output = capsys.readouterr().out
+    assert "BI: success, 3 rows saved." in output
+    assert "ECB: success, 3 rows saved." in output
+
+
+def test_both_providers_fit_in_one_vercel_function() -> None:
+    # The last request may start just before the limit: 2 attempts of up to 20 seconds each
+    # (10 to connect, 10 to read), with a 1-second pause after each attempt.
+    last_request = timedelta(seconds=42)
+
+    assert 2 * (PROVIDER_TIME_LIMIT + last_request) < timedelta(seconds=300)
 
 
 def _client_answering(status_code: int, message: str) -> FrankfurterClient:

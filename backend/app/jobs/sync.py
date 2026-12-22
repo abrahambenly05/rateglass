@@ -2,6 +2,7 @@ import argparse
 import logging
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
+from time import monotonic
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -25,6 +26,10 @@ CHUNK_SIZE = 1000
 # A "running" log older than this is treated as a crashed sync, not a running one.
 SYNC_TIMEOUT = timedelta(minutes=15)
 STALE_SYNC_MESSAGE = "Stopped before finishing"
+# How long one provider may keep asking for rates. Vercel stops a function after 300 seconds,
+# and a slow source could take longer than that for a single provider. Stopping earlier leaves
+# time to save the rates that did arrive and to sync the next provider.
+PROVIDER_TIME_LIMIT = timedelta(seconds=90)
 # A sync without a start date reads this many days back instead of only the newest date.
 # A source can publish more than one day between two syncs, and a scheduled sync can be
 # skipped; reading a week back saves those days too. Stored rates are updated, not duplicated.
@@ -88,10 +93,12 @@ def _upsert_rates(db: Session, provider_code: str, records: Sequence[RateRecord]
     return saved
 
 
-def _sync_message(skipped: list[str], unpublished: list[str]) -> str | None:
+def _sync_message(skipped: list[str], not_reached: list[str], unpublished: list[str]) -> str | None:
     parts = []
     if skipped:
         parts.append(f"Skipped: {', '.join(skipped)}")
+    if not_reached:
+        parts.append(f"Time limit reached before: {', '.join(not_reached)}")
     if unpublished:
         parts.append(f"Not published: {', '.join(unpublished)}")
     return ". ".join(parts) or None
@@ -103,8 +110,12 @@ def sync_provider(
     provider_code: str,
     start: date | None = None,
     end: date | None = None,
+    time_limit: timedelta | None = PROVIDER_TIME_LIMIT,
 ) -> SyncLog:
-    """Save one provider's rates against IDR. Without a start date, reads the last week."""
+    """Save one provider's rates against IDR. Without a start date, reads the last week.
+
+    No new currency is requested after the time limit. None means no limit.
+    """
     if start is None:
         start = default_start()
 
@@ -122,9 +133,20 @@ def sync_provider(
     skipped: list[str] = []
     # Currencies this provider never publishes (e.g. BI and INR). Expected, so not a failure.
     unpublished: list[str] = []
+    # Currencies that were not requested because the time limit was reached first.
+    not_reached: list[str] = []
+    started = monotonic()
 
     try:
-        for base in bases:
+        for position, base in enumerate(bases):
+            if time_limit is not None and monotonic() - started >= time_limit.total_seconds():
+                not_reached = list(bases[position:])
+                logger.warning(
+                    "%s time limit reached, not requested: %s",
+                    provider_code,
+                    ", ".join(not_reached),
+                )
+                break
             try:
                 records = client.fetch_rates(provider_code, base, [QUOTE_CURRENCY], start, end)
             except FrankfurterUnsupportedError:
@@ -151,13 +173,14 @@ def sync_provider(
         rows_saved = 0
     else:
         published = len(bases) - len(unpublished)
-        if skipped and len(skipped) == published:
+        missing = len(skipped) + len(not_reached)
+        if missing and missing == published:
             log.status = "failed"
-        elif skipped:
+        elif missing:
             log.status = "partial"
         else:
             log.status = "success"
-        log.message = _sync_message(skipped, unpublished)
+        log.message = _sync_message(skipped, not_reached, unpublished)
 
     log.rows_saved = rows_saved
     log.finished_at = datetime.now(UTC)
@@ -165,7 +188,11 @@ def sync_provider(
     return log
 
 
-def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog]:
+def run_sync(
+    start: date | None = None,
+    end: date | None = None,
+    time_limit: timedelta | None = PROVIDER_TIME_LIMIT,
+) -> list[SyncLog]:
     logs: list[SyncLog] = []
     with SessionLocal() as db, FrankfurterClient() as client:
         # Every way of starting a sync comes through here, so old unfinished logs are closed first.
@@ -175,7 +202,7 @@ def run_sync(start: date | None = None, end: date | None = None) -> list[SyncLog
 
         provider_codes = db.scalars(select(Provider.code).order_by(Provider.code)).all()
         for provider_code in provider_codes:
-            log = sync_provider(db, client, provider_code, start, end)
+            log = sync_provider(db, client, provider_code, start, end, time_limit)
             logs.append(log)
 
         # Check alerts against the newly saved rates. A failure here must not undo the sync.
@@ -202,7 +229,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
-    for log in run_sync(args.start, args.end):
+    # The command line is not stopped after 300 seconds like a Vercel function, so no time limit.
+    for log in run_sync(args.start, args.end, time_limit=None):
         print(
             f"{log.provider_code}: {log.status}, {log.rows_saved} rows saved. {log.message or ''}"
         )
