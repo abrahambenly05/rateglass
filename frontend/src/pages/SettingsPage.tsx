@@ -144,7 +144,9 @@ function ProfileForm({ user }: { user: User }) {
             <span id="settings-provider-label" className="font-semibold">
               Default rate source
             </span>
-            <span className="text-sm text-muted">Used on your dashboard and for new alerts</span>
+            <span className="text-sm text-muted">
+              Used on your dashboard, converter, rate pages, and for new alerts
+            </span>
           </div>
           <div
             role="group"

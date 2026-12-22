@@ -234,7 +234,7 @@ export function AlertsPage() {
       <div className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-bold tracking-tight">Rate alerts</h1>
         <p className="text-muted">
-          Alerts are checked once a day, right after new reference rates are published.
+          Alerts are checked twice every weekday, right after the latest reference rates are saved.
         </p>
       </div>
 
