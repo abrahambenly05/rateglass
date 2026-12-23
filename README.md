@@ -273,6 +273,8 @@ Vercel Cron Jobs call `GET /cron/sync` at 12:30 and 23:30 WIB on weekdays (`30 5
 
 Vercel stops a function after 300 seconds on the Hobby plan, so a sync gives each provider at most 90 seconds to ask for rates. When a provider reaches that limit, the rates it already returned are saved, the sync log lists the currencies that were not requested, and the sync continues with the next provider. The next sync fills in the missing rates, because it reads the last 7 days. A sync started from the command line has no time limit.
 
+A request that times out or gets a server error is tried once more after a second. If a currency still fails, or the reply cannot be read, such as an error page instead of JSON, only that currency is skipped, and the sync log lists it.
+
 The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. It runs the sync from the command line, so the 90-second limit does not apply. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
 
 ---
@@ -443,6 +445,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] A sync that stops before it finishes is marked as failed by the next sync, instead of showing as running forever
   - [x] The rate detail page also starts on the signed-in user's default rate source, and still loads its data early for visitors and for links that name a source
   - [x] A slow source can no longer use up the whole sync: each provider has a time limit, and the rates that arrived in time are saved
+  - [x] A reply that cannot be read skips only that currency, instead of stopping the whole sync
 
 ---
 
