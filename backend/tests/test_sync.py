@@ -275,8 +275,8 @@ def test_command_line_sync_has_no_time_limit(
 
 def test_both_providers_fit_in_one_vercel_function() -> None:
     # The last request may start just before the limit: 2 attempts of up to 20 seconds each
-    # (10 to connect, 10 to read), with a 1-second pause after each attempt.
-    last_request = timedelta(seconds=42)
+    # (10 to connect, 10 to read), with a 1-second pause between them.
+    last_request = timedelta(seconds=41)
 
     assert 2 * (PROVIDER_TIME_LIMIT + last_request) < timedelta(seconds=300)
 

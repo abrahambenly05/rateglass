@@ -2,7 +2,7 @@ import logging
 import time
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
@@ -10,6 +10,9 @@ import httpx
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+# How long to wait before trying a failed request again.
+RETRY_DELAY_SECONDS = 1.0
 
 
 class FrankfurterError(Exception):
@@ -79,12 +82,15 @@ class FrankfurterClient:
         last_error: Exception | None = None
 
         for attempt in range(1, self._retries + 2):
+            # Wait only when another attempt follows, not after the last one.
+            if attempt > 1:
+                time.sleep(RETRY_DELAY_SECONDS)
+
             try:
                 response = self._client.get(path, params=params)
-            except httpx.TransportError as exc:
+            except httpx.RequestError as exc:
                 last_error = exc
                 logger.warning("Frankfurter request failed (attempt %d): %s", attempt, exc)
-                time.sleep(1)
                 continue
 
             if response.status_code >= 500:
@@ -92,7 +98,6 @@ class FrankfurterClient:
                 logger.warning(
                     "Frankfurter server error (attempt %d): %s", attempt, response.status_code
                 )
-                time.sleep(1)
                 continue
 
             if response.status_code != 200:
@@ -101,7 +106,10 @@ class FrankfurterClient:
                     raise FrankfurterUnsupportedError(detail)
                 raise FrankfurterError(f"Frankfurter API returned {response.status_code}: {detail}")
 
-            return response.json(parse_float=Decimal)
+            try:
+                return response.json(parse_float=Decimal)
+            except ValueError as exc:
+                raise FrankfurterError("Frankfurter API returned invalid JSON") from exc
 
         raise FrankfurterError("Frankfurter API is unreachable") from last_error
 
@@ -109,7 +117,7 @@ class FrankfurterClient:
     def _error_message(response: httpx.Response) -> str:
         try:
             return response.json().get("message", response.text)
-        except ValueError:
+        except (AttributeError, ValueError):
             return response.text
 
     @staticmethod
@@ -121,5 +129,5 @@ class FrankfurterClient:
                 quote=item["quote"],
                 rate=Decimal(str(item["rate"])),
             )
-        except (KeyError, ValueError, TypeError) as exc:
+        except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
             raise FrankfurterError(f"Invalid rate record: {item}") from exc
