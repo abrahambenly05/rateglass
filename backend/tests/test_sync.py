@@ -4,6 +4,7 @@ from decimal import Decimal
 import httpx
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.jobs import sync as sync_module
@@ -68,6 +69,15 @@ class FakeClient:
         if base in self.errors:
             raise self.errors[base]
         return [RateRecord(rate_date=RATE_DATE, base=base, quote="IDR", rate=DUMMY_RATES[base])]
+
+
+class BrokenForBI(FakeClient):
+    """Fails on BI's second currency with an error the sync does not expect."""
+
+    def fetch_rates(self, provider, base, quotes=None, start=None, end=None) -> list[RateRecord]:
+        if provider == "BI" and base == "JPY":
+            raise RuntimeError("Something nobody planned for")
+        return super().fetch_rates(provider, base, quotes, start, end)
 
 
 @pytest.fixture
@@ -271,6 +281,106 @@ def test_command_line_sync_has_no_time_limit(
     output = capsys.readouterr().out
     assert "BI: success, 3 rows saved." in output
     assert "ECB: success, 3 rows saved." in output
+
+
+def test_unexpected_error_fails_only_that_provider(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", BrokenForBI)
+
+    logs = run_sync()
+
+    assert [(log.provider_code, log.status, log.rows_saved, log.message) for log in logs] == [
+        ("BI", "failed", 0, "Unexpected error: RuntimeError"),
+        ("ECB", "success", 3, None),
+    ]
+    assert all(log.finished_at is not None for log in logs)
+    # No log is left on "running", so the next sync is not blocked.
+    assert not is_sync_running(db_session)
+    # BI's first currency is not kept: a failed sync saves nothing. The 3 rates are ECB's.
+    assert stored_rates(db_session) == 3
+
+
+def test_database_error_is_reported_after_the_sync(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken_upsert(*args: object) -> int:
+        raise OperationalError("INSERT", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", FakeClient)
+    monkeypatch.setattr(sync_module, "_upsert_rates", broken_upsert)
+
+    logs = run_sync()
+
+    # The session is closed here, as it is for the cron endpoint and the command line.
+    assert [(log.provider_code, log.status, log.message) for log in logs] == [
+        ("BI", "failed", "Database error: OperationalError"),
+        ("ECB", "failed", "Database error: OperationalError"),
+    ]
+
+
+def test_failed_alert_check_does_not_hide_the_sync_result(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken_alert_check(db: Session) -> tuple[int, int]:
+        db.scalar(select(func.count()).select_from(ExchangeRate))
+        raise OperationalError("SELECT", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", FakeClient)
+    monkeypatch.setattr(sync_module, "check_alerts", broken_alert_check)
+
+    logs = run_sync()
+
+    assert [(log.provider_code, log.status, log.rows_saved) for log in logs] == [
+        ("BI", "success", 3),
+        ("ECB", "success", 3),
+    ]
+
+
+def test_command_line_exits_with_an_error_when_a_provider_failed(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", BrokenForBI)
+    monkeypatch.setattr("sys.argv", ["sync"])
+
+    with pytest.raises(SystemExit) as error:
+        sync_module.main()
+
+    assert error.value.code == 1
+    # Both results are printed first, so the GitHub Actions log shows what went wrong.
+    output = capsys.readouterr().out
+    assert "BI: failed, 0 rows saved. Unexpected error: RuntimeError" in output
+    assert "ECB: success, 3 rows saved." in output
+
+
+def test_command_line_accepts_a_partial_sync(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client = FakeClient({"JPY": FrankfurterError("Frankfurter API is unreachable")})
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", lambda: client)
+    monkeypatch.setattr("sys.argv", ["sync"])
+
+    # Returns normally: main() would raise SystemExit if the sync counted as failed.
+    sync_module.main()
+
+    assert "BI: partial, 2 rows saved. Skipped: JPY" in capsys.readouterr().out
 
 
 def test_both_providers_fit_in_one_vercel_function() -> None:
