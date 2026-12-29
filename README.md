@@ -273,9 +273,9 @@ Vercel Cron Jobs call `GET /cron/sync` at 12:30 and 23:30 WIB on weekdays (`30 5
 
 Vercel stops a function after 300 seconds on the Hobby plan, so a sync gives each provider at most 90 seconds to ask for rates. When a provider reaches that limit, the rates it already returned are saved, the sync log lists the currencies that were not requested, and the sync continues with the next provider. The next sync fills in the missing rates, because it reads the last 7 days. A sync started from the command line has no time limit.
 
-A request that times out or gets a server error is tried once more after a second. If a currency still fails, or the reply cannot be read, such as an error page instead of JSON, only that currency is skipped, and the sync log lists it. Any other error, such as a database error, marks that provider's sync as failed with the type of error in the sync log, none of its rates from that run are saved, and the sync continues with the next provider.
+A request that times out or gets a server error is tried once more after a second. If a currency still fails, or the reply cannot be read, such as an error page instead of JSON or a rate of zero, only that currency is skipped, and the sync log lists it. Any other error, such as a database error, marks that provider's sync as failed with the type of error in the sync log, none of its rates from that run are saved, and the sync continues with the next provider. If the rate alerts cannot be checked after the sync, the saved rates and the sync status stay as they are, and the sync log shows "Alert check failed" with the type of error.
 
-The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. It runs the sync from the command line, so the 90-second limit does not apply. The run turns red when a provider's sync failed; a partial sync, where only some currencies are missing, stays green. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
+The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. It runs the sync from the command line, so the 90-second limit does not apply. The run turns red when a provider's sync or the alert check failed; a partial sync, where only some currencies are missing, stays green. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
 
 ---
 
@@ -447,6 +447,7 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] A slow source can no longer use up the whole sync: each provider has a time limit, and the rates that arrived in time are saved
   - [x] A reply that cannot be read skips only that currency, instead of stopping the whole sync
   - [x] An unexpected error fails only that provider's sync and is recorded in the sync log, and the backup sync on GitHub Actions turns red when a provider's sync failed
+  - [x] A rate of zero or less is rejected, and a failed alert check is shown in the sync log and turns the backup sync red
 
 ---
 

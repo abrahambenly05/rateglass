@@ -123,11 +123,15 @@ class FrankfurterClient:
     @staticmethod
     def _parse_record(item: dict[str, Any]) -> RateRecord:
         try:
+            rate = Decimal(str(item["rate"]))
+            # A rate of zero would trigger "below" alerts and stop every calculation dividing by it.
+            if not rate.is_finite() or rate <= 0:
+                raise ValueError("The rate must be a positive number")
             return RateRecord(
                 rate_date=date.fromisoformat(item["date"]),
                 base=item["base"],
                 quote=item["quote"],
-                rate=Decimal(str(item["rate"])),
+                rate=rate,
             )
         except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
             raise FrankfurterError(f"Invalid rate record: {item}") from exc

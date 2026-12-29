@@ -27,6 +27,8 @@ CHUNK_SIZE = 1000
 # A "running" log older than this is treated as a crashed sync, not a running one.
 SYNC_TIMEOUT = timedelta(minutes=15)
 STALE_SYNC_MESSAGE = "Stopped before finishing"
+# Added to the logs of a sync that saved its rates but could not check the rate alerts.
+ALERT_CHECK_FAILED_MESSAGE = "Alert check failed"
 # How long one provider may keep asking for rates. Vercel stops a function after 300 seconds,
 # and a slow source could take longer than that for a single provider. Stopping earlier leaves
 # time to save the rates that did arrive and to sync the next provider.
@@ -192,6 +194,15 @@ def sync_provider(
     return log
 
 
+def _add_alert_failure(db: Session, logs: list[SyncLog], error: Exception) -> None:
+    """Mention a failed alert check in this sync's logs. Their status stays: the rates are saved."""
+    note = f"{ALERT_CHECK_FAILED_MESSAGE}: {error.__class__.__name__}"
+    for log in logs:
+        db.add(log)
+        log.message = f"{log.message}. {note}" if log.message else note
+    db.commit()
+
+
 def run_sync(
     start: date | None = None,
     end: date | None = None,
@@ -217,9 +228,10 @@ def run_sync(
         try:
             checked, triggered = check_alerts(db)
             logger.info("Alerts checked: %d, triggered: %d", checked, triggered)
-        except SQLAlchemyError:
+        except Exception as exc:
             db.rollback()
             logger.exception("Alert check failed")
+            _add_alert_failure(db, logs, exc)
     return logs
 
 
@@ -244,9 +256,11 @@ def main() -> None:
             f"{log.provider_code}: {log.status}, {log.rows_saved} rows saved. {log.message or ''}"
         )
 
-    # A non-zero exit code turns the GitHub Actions run red, so a failed sync gets noticed.
-    # A partial sync still saved rates, so it does not count as a failure.
-    if any(log.status == "failed" for log in logs):
+    # A non-zero exit code turns the GitHub Actions run red, so a failed sync or alert check
+    # gets noticed. A partial sync still saved rates, so it does not count as a failure.
+    if any(
+        log.status == "failed" or ALERT_CHECK_FAILED_MESSAGE in (log.message or "") for log in logs
+    ):
         sys.exit(1)
 
 

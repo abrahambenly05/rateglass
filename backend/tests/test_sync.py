@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, DivisionByZero
 
 import httpx
 import pytest
@@ -325,25 +325,37 @@ def test_database_error_is_reported_after_the_sync(
     ]
 
 
-def test_failed_alert_check_does_not_hide_the_sync_result(
+@pytest.mark.parametrize(
+    "error",
+    [OperationalError("SELECT", {}, Exception("connection lost")), DivisionByZero()],
+    ids=["database error", "unexpected error"],
+)
+def test_failed_alert_check_is_shown_in_the_sync_logs(
     db_session: Session,
     session_factory: sessionmaker[Session],
     monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
 ) -> None:
     def broken_alert_check(db: Session) -> tuple[int, int]:
         db.scalar(select(func.count()).select_from(ExchangeRate))
-        raise OperationalError("SELECT", {}, Exception("connection lost"))
+        raise error
 
+    client = FakeClient({"JPY": FrankfurterUnsupportedError("BI doesn't quote JPY")})
     monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
-    monkeypatch.setattr(sync_module, "FrankfurterClient", FakeClient)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", lambda: client)
     monkeypatch.setattr(sync_module, "check_alerts", broken_alert_check)
 
     logs = run_sync()
 
+    # The rates are saved, so both syncs still count as successful.
     assert [(log.provider_code, log.status, log.rows_saved) for log in logs] == [
-        ("BI", "success", 3),
-        ("ECB", "success", 3),
+        ("BI", "success", 2),
+        ("ECB", "success", 2),
     ]
+    assert stored_rates(db_session) == 4
+    # The admin panel reads the messages from the database.
+    messages = db_session.scalars(select(SyncLog.message)).all()
+    assert messages == [f"Not published: JPY. Alert check failed: {type(error).__name__}"] * 2
 
 
 def test_command_line_exits_with_an_error_when_a_provider_failed(
@@ -364,6 +376,28 @@ def test_command_line_exits_with_an_error_when_a_provider_failed(
     output = capsys.readouterr().out
     assert "BI: failed, 0 rows saved. Unexpected error: RuntimeError" in output
     assert "ECB: success, 3 rows saved." in output
+
+
+def test_command_line_exits_with_an_error_when_the_alert_check_failed(
+    db_session: Session,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def broken_alert_check(db: Session) -> tuple[int, int]:
+        raise DivisionByZero
+
+    monkeypatch.setattr(sync_module, "SessionLocal", session_factory)
+    monkeypatch.setattr(sync_module, "FrankfurterClient", FakeClient)
+    monkeypatch.setattr(sync_module, "check_alerts", broken_alert_check)
+    monkeypatch.setattr("sys.argv", ["sync"])
+
+    with pytest.raises(SystemExit) as error:
+        sync_module.main()
+
+    assert error.value.code == 1
+    output = capsys.readouterr().out
+    assert "BI: success, 3 rows saved. Alert check failed: DivisionByZero" in output
 
 
 def test_command_line_accepts_a_partial_sync(
