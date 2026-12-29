@@ -110,9 +110,20 @@ def test_a_rejected_request_is_not_tried_again(
         httpx.Response(200, text="<html>Please try again later</html>"),
         httpx.Response(200, json={"rates": []}),
         httpx.Response(200, json=[{**USD_RATE, "rate": "n/a"}]),
+        httpx.Response(200, json=[{**USD_RATE, "rate": 0}]),
+        httpx.Response(200, json=[{**USD_RATE, "rate": -16000.5}]),
+        httpx.Response(200, json=[{**USD_RATE, "rate": "NaN"}]),
         httpx.Response(200, json=[{**USD_RATE, "date": "yesterday"}]),
     ],
-    ids=["not JSON", "not a list", "invalid rate", "invalid date"],
+    ids=[
+        "not JSON",
+        "not a list",
+        "invalid rate",
+        "zero rate",
+        "negative rate",
+        "NaN rate",
+        "invalid date",
+    ],
 )
 def test_an_unreadable_reply_is_a_frankfurter_error(
     client_with: Callable[..., FrankfurterClient], reply: httpx.Response
