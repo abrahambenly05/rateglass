@@ -13,9 +13,9 @@ const CURRENCIES_KEY = [...ADMIN_KEY, "currencies"];
 const SYNC_POLL_MS = 3000;
 // Same as the backend: a "running" log older than this is a crashed sync.
 const SYNC_TIMEOUT_MS = 15 * 60 * 1000;
-// The server answers only after the sync finishes, which can take longer than the
-// default 10 s request timeout.
-const SYNC_REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
+// The server answers only after the sync finishes. A slow source can make that take more than
+// 4 minutes, and Vercel stops the sync after 5, so there is no reason to give up earlier.
+const SYNC_REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 
 function isActiveSync(log: SyncLog): boolean {
   return log.status === "running" && Date.now() - Date.parse(log.started_at) < SYNC_TIMEOUT_MS;
