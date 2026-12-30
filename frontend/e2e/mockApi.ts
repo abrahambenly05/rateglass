@@ -22,6 +22,7 @@ import type {
   ReadAllResult,
   RegisterInput,
   SyncLog,
+  SyncStarted,
   TokenResponse,
   UnreadCount,
   User,
@@ -153,18 +154,18 @@ function rateHistory(params: URLSearchParams): RateHistoryResponse {
   };
 }
 
-function adminOverview(): AdminOverview {
+function adminOverview(logs: SyncLog[], ratesStored: number): AdminOverview {
   return {
-    last_sync: SYNC_LOGS[0],
+    last_sync: logs[0],
     providers: PROVIDERS.map((provider) => {
-      const log = SYNC_LOGS.find((item) => item.provider_code === provider.code);
+      const log = logs.find((item) => item.provider_code === provider.code);
       return {
         ...provider,
         last_status: log?.status ?? null,
         last_finished_at: log?.finished_at ?? null,
       };
     }),
-    rates_stored: 12345,
+    rates_stored: ratesStored,
     active_alerts: 0,
     users: 2,
   };
@@ -196,6 +197,8 @@ type MockOptions = {
   notifications?: AppNotification[];
   /** Older publication dates for some currencies, e.g. { JPY: "2026-11-27" } */
   rateDates?: Record<string, string>;
+  /** Another sync is still going when the test starts */
+  syncRunning?: boolean;
 };
 
 /** Answers every request to the fake API with dummy data. Unknown paths get a 404. */
@@ -217,6 +220,21 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
   const notifications: AppNotification[] = (options.notifications ?? []).map((item) => ({
     ...item,
   }));
+  const trackedCurrencies = adminCurrencies();
+  let ratesStored = 12345;
+  const syncLogs: SyncLog[] = [...SYNC_LOGS];
+  let nextSyncLogId = syncLogs.length + 1;
+  if (options.syncRunning) {
+    syncLogs.unshift({
+      id: nextSyncLogId++,
+      provider_code: "BI",
+      started_at: new Date().toISOString(),
+      finished_at: null,
+      status: "running",
+      rows_saved: 0,
+      message: null,
+    });
+  }
 
   await page.route(`${MOCK_API_URL}/**`, async (route) => {
     const request = route.request();
@@ -307,16 +325,48 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
         return reply(route, { detail: "Admin access required." }, 403);
       }
       if (method === "GET" && path === "/admin/overview") {
-        return reply(route, adminOverview());
+        return reply(route, adminOverview(syncLogs, ratesStored));
       }
       if (method === "GET" && path === "/admin/sync-logs") {
         const provider = url.searchParams.get("provider");
         const limit = Number(url.searchParams.get("limit") ?? 50);
-        const logs = SYNC_LOGS.filter((log) => !provider || log.provider_code === provider);
+        const logs = syncLogs.filter((log) => !provider || log.provider_code === provider);
         return reply(route, logs.slice(0, limit));
       }
       if (method === "GET" && path === "/admin/currencies") {
-        return reply(route, adminCurrencies());
+        return reply(route, trackedCurrencies);
+      }
+      if (method === "POST" && path === "/admin/sync") {
+        if (syncLogs.some((log) => log.status === "running")) {
+          return reply(route, { detail: "A sync is already running." }, 409);
+        }
+        // Like the real API, a sync adds one log per provider. Here each one saves a new day.
+        for (const provider of PROVIDERS) {
+          const now = new Date().toISOString();
+          syncLogs.unshift({
+            id: nextSyncLogId++,
+            provider_code: provider.code,
+            started_at: now,
+            finished_at: now,
+            status: "success",
+            rows_saved: 19,
+            message: null,
+          });
+          ratesStored += 19;
+        }
+        const result: SyncStarted = { detail: "Sync finished." };
+        return reply(route, result);
+      }
+
+      const currencyPath = path.match(/^\/admin\/currencies\/([A-Z]{3})$/);
+      if (method === "PATCH" && currencyPath) {
+        const currency = trackedCurrencies.find((item) => item.code === currencyPath[1]);
+        if (!currency) {
+          return reply(route, { detail: "Currency not found." }, 404);
+        }
+        const changes = request.postDataJSON() as Pick<AdminCurrency, "is_active">;
+        currency.is_active = changes.is_active;
+        return reply(route, currency);
       }
     }
 
