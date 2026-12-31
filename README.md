@@ -6,7 +6,7 @@
 
 RateGlass is an Exchange Rate & Currency Conversion Dashboard. It collects daily reference rates from the European Central Bank (ECB) and Bank Indonesia (BI), stores their history, and presents them through a clean web dashboard with a converter, historical charts, a currency list, and personal features such as favorites and rate alerts.
 
-> **Status:** ✅ Live at [rateglass.vercel.app](https://rateglass.vercel.app) (Phase 4: Polish, Testing & Deployment complete)
+> **Status:** ✅ Version 1.0.0, live at [rateglass.vercel.app](https://rateglass.vercel.app)
 
 > **Note:** RateGlass shows **reference rates** for information only. They are not the rates offered by banks or money changers, and the app never handles payments or transactions.
 
@@ -159,7 +159,7 @@ python -m app.db.seed
 ### 5. Load exchange rates
 
 ```bash
-# Rates from the last 7 days (also checks rate alerts)
+# Rates from the last 14 days (also checks rate alerts)
 python -m app.jobs.sync
 
 # Optional: historical rates since 2024
@@ -215,7 +215,7 @@ When `SCHEDULER_ENABLED=true`, the API syncs every provider and then checks rate
 
 The default runs at 12:30 and 23:30 WIB on weekdays: after Bank Indonesia publishes its rates in the morning, and after the ECB publishes in the afternoon, Central European Time. Neither source publishes on weekends. If the server is asleep at sync time, the sync runs once when it wakes up, within one hour.
 
-Every sync reads the last 7 days, not only the newest date. If a source publishes a day late, or a scheduled sync does not run, the missing day is saved by the next sync. Rates that are already stored are updated, not duplicated.
+Every sync reads the last 14 days, not only the newest date. If a source publishes several days late, or a scheduled sync does not run, the missing days are saved by the next sync. Rates that are already stored are updated, not duplicated.
 
 ---
 
@@ -271,11 +271,22 @@ Remove the variable afterwards (PowerShell: `Remove-Item env:DATABASE_URL`, macO
 
 Vercel Cron Jobs call `GET /cron/sync` at 12:30 and 23:30 WIB on weekdays (`30 5 * * 1-5` and `30 16 * * 1-5`, in UTC), as set in `backend/vercel.json`. On the Hobby plan each job runs once a day and may start up to an hour late. The endpoint only runs when the request carries `CRON_SECRET`, and it skips the run if another sync is still going. A sync that started more than 15 minutes ago and never finished, for example because the function was stopped, no longer counts as running, and the next sync marks it as failed with the message "Stopped before finishing".
 
-Vercel stops a function after 300 seconds on the Hobby plan, so a sync gives each provider at most 90 seconds to ask for rates. When a provider reaches that limit, the rates it already returned are saved, the sync log lists the currencies that were not requested, and the sync continues with the next provider. The next sync fills in the missing rates, because it reads the last 7 days. A sync started from the command line has no time limit.
+Vercel stops a function after 300 seconds on the Hobby plan, so a sync gives each provider at most 90 seconds to ask for rates. When a provider reaches that limit, the rates it already returned are saved, the sync log lists the currencies that were not requested, and the sync continues with the next provider. The next sync fills in the missing rates, because it reads the last 14 days. A sync started from the command line has no time limit.
 
 A request that times out or gets a server error is tried once more after a second. If a currency still fails, or the reply cannot be read, such as an error page instead of JSON or a rate of zero, only that currency is skipped, and the sync log lists it. Any other error, such as a database error, marks that provider's sync as failed with the type of error in the sync log, none of its rates from that run are saved, and the sync continues with the next provider. If the rate alerts cannot be checked after the sync, the saved rates and the sync status stay as they are, and the sync log shows "Alert check failed" with the type of error.
 
 The **Sync rates** GitHub Actions workflow runs the same schedule as a backup. It needs one repository secret, `DATABASE_URL`, set to the Neon connection string, and can also be started by hand from the **Actions** tab. It runs the sync from the command line, so the 90-second limit does not apply. The run turns red when a provider's sync or the alert check failed; a partial sync, where only some currencies are missing, stays green. GitHub only runs scheduled workflows from the default branch, and its scheduled runs often start several hours late. Running the sync twice is safe, because rates that are already stored are updated, not duplicated.
+
+---
+
+## Maintenance
+
+RateGlass keeps running on its own. These are the things to look at from time to time:
+
+- **Dependency updates**: Dependabot opens its pull requests on Mondays. Merge minor and patch updates when all checks pass, and read the release notes of major updates first. Merge security fixes as soon as possible.
+- **Sync logs**: the admin panel lists every sync. A failed sync, or a red **Sync rates** run on GitHub Actions, shows the type of error in its message.
+- **Rates published very late**: a sync finds rates up to 14 days back. For older dates, set `DATABASE_URL` for the current terminal as described in [Database migrations](#database-migrations), then run `python -m app.jobs.sync --from <date>` from the `backend` folder.
+- **Backup sync**: GitHub turns off scheduled workflows in a public repository after 60 days without activity. Turn **Sync rates** on again from the **Actions** tab. Vercel Cron Jobs are not affected.
 
 ---
 
@@ -449,6 +460,8 @@ This endpoint requires an `Authorization: Bearer <CRON_SECRET>` header and is no
   - [x] An unexpected error fails only that provider's sync and is recorded in the sync log, and the backup sync on GitHub Actions turns red when a provider's sync failed
   - [x] A rate of zero or less is rejected, and a failed alert check is shown in the sync log and turns the backup sync red
   - [x] The admin panel waits for as long as a sync can take, instead of giving up after 2 minutes, and end-to-end tests cover running a sync and pausing a currency
+  - [x] Rate sync reads the last 14 days instead of 7, so rates that a source publishes more than a week late are still filled in
+  - [x] Version 1.0.0, with a maintenance guide
 
 ---
 

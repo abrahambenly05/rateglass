@@ -33,7 +33,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="RateGlass API",
     description="Exchange rates, crystal clear.",
-    version="0.1.0",
+    version="1.0.0",
     lifespan=lifespan,
 )
 

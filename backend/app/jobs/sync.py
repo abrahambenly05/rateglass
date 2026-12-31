@@ -34,9 +34,9 @@ ALERT_CHECK_FAILED_MESSAGE = "Alert check failed"
 # time to save the rates that did arrive and to sync the next provider.
 PROVIDER_TIME_LIMIT = timedelta(seconds=90)
 # A sync without a start date reads this many days back instead of only the newest date.
-# A source can publish more than one day between two syncs, and a scheduled sync can be
-# skipped; reading a week back saves those days too. Stored rates are updated, not duplicated.
-LOOKBACK_DAYS = 7
+# A source can publish several days late, and a scheduled sync can be skipped; reading two weeks
+# back saves those days too. Stored rates are updated, not duplicated.
+LOOKBACK_DAYS = 14
 
 
 def default_start(today: date | None = None) -> date:
@@ -115,7 +115,7 @@ def sync_provider(
     end: date | None = None,
     time_limit: timedelta | None = PROVIDER_TIME_LIMIT,
 ) -> SyncLog:
-    """Save one provider's rates against IDR. Without a start date, reads the last week.
+    """Save one provider's rates against IDR. Without a start date, reads the last 2 weeks.
 
     No new currency is requested after the time limit. None means no limit.
     An error that stops the sync is written to the log instead of being raised, so the
