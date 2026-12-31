@@ -144,11 +144,11 @@ def test_sync_fails_when_no_published_currency_is_saved(db_session: Session) -> 
     assert log.message == "Skipped: EUR, USD. Not published: JPY"
 
 
-def test_default_start_reads_a_week_back() -> None:
-    assert default_start(date(2026, 12, 8)) == date(2026, 12, 1)
+def test_default_start_reads_two_weeks_back() -> None:
+    assert default_start(date(2026, 12, 15)) == date(2026, 12, 1)
 
 
-def test_sync_without_a_start_date_reads_the_last_week(db_session: Session) -> None:
+def test_sync_without_a_start_date_reads_the_last_two_weeks(db_session: Session) -> None:
     client = FakeClient()
 
     sync_provider(db_session, client, "BI")
